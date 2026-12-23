@@ -8,7 +8,7 @@ The APK should open directly into the Origins experience: game-install detection
 
 The Windows PC build still needs a compatibility runtime on Android. The current experimental engine uses an upstream Android compatibility stack with Box64, Wine, Vortek, Gladio, DXVK and audio/input components. Those are execution technologies behind the app; they are not the product interface. This is not a native Android recompilation of Origins.
 
-**Current status:** the previously tested full-engine APK was CI-verified as a package, not as a playable game. The first phone test exposed a Java crash in executable-path handling. The source patch now hardens that path and removes the obsolete installer shortcut. The dedicated SiwaDroid front end is still unfinished; the currently delivered engine shell is not the intended final UI.
+**Current status:** the repository now contains a SiwaDroid-owned Origins-only launcher. It bypasses upstream fragment restoration while retaining the pinned engine's first-run rootfs installer, creates the Origins container automatically, generates a dedicated touch profile, validates the executable and non-empty `DataPC*.forge` archives, and launches the game through the upstream X server activity. The reported fragment-container crash and the earlier basename path bug have source-level fixes. The next ARM64 build is in CI. Neither runtime startup nor game playability has been proven on the phone.
 
 ## Target device
 
@@ -34,7 +34,8 @@ Game ownership, activation and any required official authentication remain the u
 - `.github/workflows/playable-runtime.yml` — reproducible ARM64 engine build and APK verification.
 - `tools/prepare_siwadroid_runtime.py` — applies the SiwaDroid identity, Origins profile, launch-path hardening and branding to the pinned engine source.
 - `branding/` — canonical launcher artwork and Android icon resources.
-- `android-shell/` — reusable Android input, controller and game-folder discovery primitives retained from the earlier prototype. They still need integration with the guest input path.
+- `engine-shell/OriginsActivity.java` — dedicated launcher, first-run runtime bootstrap handoff, game-folder selection/validation, Origins profile creation, settings and direct launch.
+- `android-shell/` — reusable Android input, controller and game-folder discovery primitives retained from the earlier prototype. The shipped engine uses its own upstream guest-input path; these prototype classes are not the current input transport.
 - `runtime/components.json` — machine-readable runtime component inventory and validation state.
 - `docs/PRODUCT_PLAN.md` — product definition and implementation sequence.
 - `docs/PLAYABLE_ENGINE.md` — current engine base, build details and test gates.
