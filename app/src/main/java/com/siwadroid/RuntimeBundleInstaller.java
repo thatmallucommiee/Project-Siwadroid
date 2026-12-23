@@ -22,6 +22,9 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.DirectoryStream;
+import java.nio.file.LinkOption;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -112,6 +115,7 @@ public final class RuntimeBundleInstaller {
 
             extractTarZstd(rootfsArchive, stagingDir, listener, "Extracting Linux rootfs");
             extractTarZstd(box64Archive, stagingDir, listener, "Installing Box64 0.4.4");
+            preserveExistingRuntimeData(rootfsDir, stagingDir);
 
             File configTarget = new File(stagingDir, "etc/config.box64rc");
             File configParent = configTarget.getParentFile();
