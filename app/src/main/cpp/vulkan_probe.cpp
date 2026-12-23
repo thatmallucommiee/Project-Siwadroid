@@ -32,7 +32,7 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         ? VK_API_VERSION_1_1 : VK_API_VERSION_1_0;
     app.apiVersion = requestedApi;
 
-    VkInstanceCreateInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+    VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ci.pApplicationInfo = &app;
     VkInstance instance = VK_NULL_HANDLE;
     VkResult result = vkCreateInstance(&ci, nullptr, &instance);
