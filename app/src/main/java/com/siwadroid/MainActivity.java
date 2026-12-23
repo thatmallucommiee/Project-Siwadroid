@@ -185,7 +185,7 @@ public final class MainActivity extends Activity {
     private void showControls() {
         resetRoot("CONTROLS");
         addSection(root, "TOUCH CONTROL PROFILES",
-                "Select a context preset. These layouts are configurable previews; they do not send input to Origins until a game runtime is integrated.");
+                "Select a context preset. Turn on edit mode, then drag controls to reposition them. These are saved layout previews; they do not send input to Origins until a game runtime is integrated.");
         LinearLayout profileRow = new LinearLayout(this);
         profileRow.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(profileRow);
@@ -214,22 +214,27 @@ public final class MainActivity extends Activity {
                 dp(76 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.RIGHT : Gravity.LEFT));
         left.setMargins(dp(18), 0, dp(18), dp(18));
         preview.addView(movement, left);
+        makeDraggable(preview, movement, "move");
         FrameLayout.LayoutParams cam = new FrameLayout.LayoutParams(dp(68 * controlScale / 100),
                 dp(68 * controlScale / 100), Gravity.TOP | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         cam.setMargins(dp(18), dp(20), dp(18), 0);
         preview.addView(camera, cam);
+        makeDraggable(preview, camera, "camera");
         FrameLayout.LayoutParams act = new FrameLayout.LayoutParams(dp(64 * controlScale / 100),
                 dp(64 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         act.setMargins(dp(18), 0, dp(18), dp(22));
         preview.addView(attack, act);
+        makeDraggable(preview, attack, "primary");
         FrameLayout.LayoutParams jump = new FrameLayout.LayoutParams(dp(52 * controlScale / 100),
                 dp(52 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         jump.setMargins(dp(18), 0, dp(94), dp(92));
         preview.addView(dodge, jump);
+        makeDraggable(preview, dodge, "secondary");
         FrameLayout.LayoutParams use = new FrameLayout.LayoutParams(dp(58 * controlScale / 100),
                 dp(58 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         use.setMargins(dp(92), 0, dp(18), dp(100));
         preview.addView(interact, use);
+        makeDraggable(preview, interact, "interact");
         Button hand = actionButton(leftHanded ? "SWITCH TO RIGHT-HANDED" : "SWITCH TO LEFT-HANDED");
         root.addView(hand, matchWrap());
         hand.setOnClickListener(v -> { leftHanded = !leftHanded; savePreferences(); showControls(); });
@@ -255,6 +260,52 @@ public final class MainActivity extends Activity {
                 selectedProfile.equals("COMBAT") ? "Move / camera / attack / dodge / interact" :
                 selectedProfile.equals("HORSE") ? "Steer / camera / accelerate / brake / dismount" :
                 "Steer / camera / accelerate / fire / board");
+    }
+
+    private void makeDraggable(FrameLayout parent, TextView control, String key) {
+        final String xKey = "control_x_" + key;
+        final String yKey = "control_y_" + key;
+        int savedX = prefs.getInt(xKey, -1);
+        int savedY = prefs.getInt(yKey, -1);
+        if (savedX >= 0 && savedY >= 0) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) control.getLayoutParams();
+            lp.gravity = Gravity.TOP | Gravity.LEFT;
+            lp.leftMargin = Math.min(savedX, Math.max(0, dp(360)));
+            lp.topMargin = Math.min(savedY, dp(220));
+            control.setLayoutParams(lp);
+        }
+        control.setOnTouchListener((view, event) -> {
+            if (!editControls) return false;
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    view.setTag(new float[]{event.getRawX(), event.getRawY(), view.getX(), view.getY()});
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    Object tag = view.getTag();
+                    if (!(tag instanceof float[])) return false;
+                    float[] start = (float[]) tag;
+                    float density = getResources().getDisplayMetrics().density;
+                    int x = clamp((int) (start[2] + (event.getRawX() - start[0])), 0,
+                            Math.max(0, parent.getWidth() - view.getWidth()));
+                    int y = clamp((int) (start[3] + (event.getRawY() - start[1])), 0,
+                            Math.max(0, parent.getHeight() - view.getHeight()));
+                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
+                    lp.gravity = Gravity.TOP | Gravity.LEFT;
+                    lp.leftMargin = x;
+                    lp.topMargin = y;
+                    view.setLayoutParams(lp);
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                    FrameLayout.LayoutParams finalLp = (FrameLayout.LayoutParams) view.getLayoutParams();
+                    prefs.edit().putInt(xKey, finalLp.leftMargin).putInt(yKey, finalLp.topMargin).apply();
+                    view.setTag(null);
+                    return true;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    view.setTag(null);
+                    return true;
+                default: return true;
+            }
+        });
     }
 
     private interface IntChange { void changed(int value); }
