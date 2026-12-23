@@ -62,6 +62,20 @@ public class RuntimeBundleInstallerTest {
         }
     }
 
+    @Test public void preservesOnlyRootContainedHomeAndWineData() throws Exception {
+        Path temp = Files.createTempDirectory("siwadroid-preserve-path");
+        Path current = temp.resolve("current");
+        Path staged = temp.resolve("staged");
+        Files.createDirectories(current.resolve("home/player"));
+        Files.createDirectories(staged);
+        try {
+            RuntimeBundleInstaller.copyPreservedPath(current, temp.resolve("outside"), staged);
+            fail("Expected a path outside the old root to be rejected");
+        } catch (IOException expected) {
+            // expected
+        }
+    }
+
     @Test public void normalArchivePathsStayUnderRoot() throws Exception {
         assertEquals(root.resolve("usr/bin/box64"),
                 RuntimeBundleInstaller.archiveEntryPath(root, "./usr/bin/box64"));
