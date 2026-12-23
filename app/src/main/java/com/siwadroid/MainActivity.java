@@ -11,6 +11,7 @@ import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -68,8 +69,34 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(0xFF101114);
         ScrollView pageScroll = new ScrollView(this);
         pageScroll.setFillViewport(true);
+        pageScroll.setClipToPadding(false);
         pageScroll.addView(root);
+        // Android 15+ enforces edge-to-edge for targetSdk 35. Apply system-bar
+        // and display-cutout insets to the scroll container so the title and
+        // final controls never sit underneath status/navigation bars.
+        pageScroll.setOnApplyWindowInsetsListener((view, insets) -> {
+            int top;
+            int bottom;
+            int left;
+            int right;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                top = bars.top;
+                bottom = bars.bottom;
+                left = bars.left;
+                right = bars.right;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+                left = insets.getSystemWindowInsetLeft();
+                right = insets.getSystemWindowInsetRight();
+            }
+            view.setPadding(left, top, right, bottom);
+            return insets;
+        });
         setContentView(pageScroll);
+        pageScroll.requestApplyInsets();
         showHome();
     }
 
