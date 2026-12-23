@@ -3,7 +3,7 @@
   "product": {
     "id": "siwadroid-origins",
     "description": "Dedicated Android APK for Assassin's Creed Origins; no general Windows-app launcher or visible desktop in the target UX",
-    "status": "origins_launcher_source_integrated_ci_pending_device_acceptance"
+    "status": "origins_launcher_ci_verified_device_acceptance_pending"
   },
   "target_device": {
     "reference_model": "POCO X7 5G",
@@ -17,10 +17,10 @@
   "engine": {
     "source_repository": "https://github.com/brunodev85/winlator-app",
     "source_commit": "94a5a4ee02a775705d421fa45f05110baf4bcf0d",
-    "integration_note": "SiwaDroid-owned Origins-only launcher. Launcher mode bypasses generic fragment/navigation setup while preserving the upstream RootFSInstaller; the launcher creates the Origins container and touch profile, validates game archives and starts the upstream X-server session directly.",
+    "integration_note": "SiwaDroid-owned Origins-only launcher. Launcher mode bypasses generic fragment/navigation setup while preserving the upstream RootFSInstaller; the launcher creates the Origins container and touch profile, validates ACOrigins.exe and non-empty DataPC*.forge archives, and starts the upstream X-server session directly.",
     "package_id": "com.siwadroid",
-    "version_name": "1.0.0-alpha.4",
-    "version_code": 14,
+    "version_name": "1.0.0-alpha.5",
+    "version_code": 15,
     "host_abi": "arm64-v8a",
     "device_validation": "pending",
     "game_playability": "not_verified"
@@ -29,7 +29,7 @@
     {
       "id": "linux-rootfs",
       "required": true,
-      "status": "bundled_launcher_bootstrap_integrated_device_unverified",
+      "status": "bundled_launcher_bootstrap_ci_verified_device_unverified",
       "install_path": "app-private rootfs",
       "health_check": "Complete first-run setup and run a glibc shell test."
     },
@@ -88,7 +88,7 @@
     "box64_preset": "PERFORMANCE",
     "graphics_driver": "Vortek",
     "d3d11_wrapper": "DXVK 2.4.1",
-    "status": "launcher_profile_auto_create_source_integrated_device_launch_unverified",
+    "status": "profile_auto_create_and_launch_path_ci_verified_device_unverified",
     "content_policy": "User-provided game files only. No game binaries or DRM/authentication bypass are shipped."
   },
   "build": {
@@ -98,11 +98,16 @@
     "last_pre_cleanup_commit": "acd1e4326746d34ed320147140ea86a6b191693c",
     "last_pre_cleanup_artifact_id": 17658800201,
     "last_pre_cleanup_artifact_sha256": "4602091a996f04fd1ce6f4672ad385f72b1e83073c3f2b498bb17bc836e999c2",
-    "note": "Alpha.3 remains the last successful artifact. Alpha.4 adds the dedicated launcher lifecycle, RootFS bootstrap handoff, auto-created Origins container, ControlsProfile generation and DataPC archive validation. Runtime and gameplay acceptance are still device-only gates.",
-    "latest_source_commit": "2c3d6329ae5ab0ba9765c22a1e92b3030bdd4820",
-    "latest_ci_run_id": 51338528976,
-    "latest_ci_run_status": "in_progress_at_last_check",
+    "note": "Alpha.5 passed CI compilation, package identity, signature, alignment, runtime asset and launcher checks. SHA-256 values were independently checked after downloading the artifact. Device runtime and Origins gameplay have not been validated.",
+    "latest_source_commit": "0765b6a99dddb234d1ea0a44abae09f99248271f",
+    "latest_ci_run_id": 51339140730,
+    "latest_ci_run_status": "success",
     "previous_successful_alpha3_run_id": 51337498320,
-    "previous_successful_alpha3_artifact_id": 17661578016
+    "previous_successful_alpha3_artifact_id": 17661578016,
+    "latest_ci_run_number": 68,
+    "latest_artifact_id": 17665034173,
+    "latest_artifact_name": "SiwaDroid-1.0.0-alpha.5-arm64-apk",
+    "latest_artifact_sha256": "9668b33141060e12c2a8c48485b7b390114388cadfe343ea4b2677f529e77bcc",
+    "latest_apk_sha256": "94ca81ab3ff139dd6c6e2e34014ee978ce870b02896c6b43357637fa5f6585c3"
   }
 }
