@@ -45,11 +45,11 @@
       "status": "not_integrated",
       "required": true,
       "architecture": "x86_64 guest",
-      "install_path": "rootfs/opt/wine",
+      "install_path": "rootfs/opt/installed-wine/<wine-version> (plus the upstream main-Wine path rootfs/opt/wine)",
       "upstream": "https://gitlab.winehq.org/wine/wine",
       "licence": "LGPL-2.1-or-later and component-specific notices",
       "dependency": "box64",
-      "health_check": "run a Windows GUI and console test application"
+      "health_check": "find the selected Wine version, then run Windows GUI and console smoke tests through Box64"
     },
     {
       "id": "graphics-bridge",
