@@ -109,6 +109,41 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         out << "\nCompute queue: " << yesNo(compute);
         out << "\nTransfer queue: " << yesNo(transfer);
 
+        // Conservative Vulkan preflight: this is a capability screen, not a DXVK
+        // compatibility guarantee. Check the formats commonly needed by 3D renderers.
+        auto formatHas = [](VkPhysicalDevice physical, VkFormat format, VkFormatFeatureFlags required) {
+            VkFormatProperties fp{};
+            vkGetPhysicalDeviceFormatProperties(physical, format, &fp);
+            return (fp.optimalTilingFeatures & required) == required;
+        };
+        const VkFormatFeatureFlags colorSampled =
+            VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+        const bool rgba8 = formatHas(device, VK_FORMAT_R8G8B8A8_UNORM, colorSampled);
+        const bool bgra8 = formatHas(device, VK_FORMAT_B8G8R8A8_UNORM, colorSampled);
+        const bool rgba16f = formatHas(device, VK_FORMAT_R16G16B16A16_SFLOAT, colorSampled);
+        const bool depth32 = formatHas(device, VK_FORMAT_D32_SFLOAT, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
+        const bool api11 = properties.apiVersion >= VK_API_VERSION_1_1;
+        const bool swapchain = hasExtension(extensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+        const bool preflight = api11 && graphics && compute && transfer && swapchain && rgba8 && bgra8 && depth32;
+        out << "\n\nVULKAN BACKEND PREFLIGHT (not DXVK certification)";
+        out << "\nVulkan 1.1 or newer: " << yesNo(api11);
+        out << "\nRGBA8 color + sampled format: " << yesNo(rgba8);
+        out << "\nBGRA8 color + sampled format: " << yesNo(bgra8);
+        out << "\nRGBA16F color + sampled format: " << yesNo(rgba16f);
+        out << "\nD32 depth attachment format: " << yesNo(depth32);
+        out << "\nGraphics + compute + transfer queues: " << yesNo(graphics && compute && transfer);
+        out << "\nSwapchain extension advertised: " << yesNo(swapchain);
+        out << "\nPreflight result: " << (preflight ? "BASELINE PASS" : "INCOMPLETE");
+        out << "\nNote: runtime, surface creation, driver bugs and DXVK requirements remain untested.";
+
+        out << "\n\nVULKAN DEVICE LIMITS";
+        out << "\nMax 2D image dimension: " << properties.limits.maxImageDimension2D;
+        out << "\nMax push constants: " << properties.limits.maxPushConstantsSize << " bytes";
+        out << "\nMax bound descriptor sets: " << properties.limits.maxBoundDescriptorSets;
+        out << "\nMax per-stage samplers: " << properties.limits.maxPerStageDescriptorSamplers;
+        out << "\nMax compute workgroup invocations: " << properties.limits.maxComputeWorkGroupInvocations;
+        out << "\nMax sampler anisotropy: " << properties.limits.maxSamplerAnisotropy;
+
         VkPhysicalDeviceMemoryProperties memory{};
         vkGetPhysicalDeviceMemoryProperties(device, &memory);
         VkDeviceSize deviceLocal = 0;
