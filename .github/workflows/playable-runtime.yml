@@ -81,23 +81,41 @@ jobs:
           echo "$BADGING" | grep -F "application-label:'SiwaDroid'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+          require_entry() {
+            local entry="$1"
+            unzip -Z1 "$APK" | grep -Fx "$entry" >/dev/null || {
+              echo "::error::Missing APK entry: $entry"
+              return 1
+            }
+            echo "Verified APK entry: $entry"
+          }
+          require_native_string() {
+            local library="$1"
+            local expected="$2"
+            unzip -p "$APK" "lib/arm64-v8a/$library" | strings | grep -F "$expected" >/dev/null || {
+              echo "::error::Missing native path in $library: $expected"
+              return 1
+            }
+            echo "Verified native path in $library"
+          }
           for library in libwinlator.so libvortekrenderer.so libgladiorenderer.so libvirglrenderer.so; do
-            unzip -Z1 "$APK" | grep -Fxq "lib/arm64-v8a/$library"
+            require_entry "lib/arm64-v8a/$library"
           done
-          unzip -p "$APK" lib/arm64-v8a/libwinlator.so | strings | grep -Fq "/data/data/com.siwadroid/cache"
-          unzip -p "$APK" lib/arm64-v8a/libvortekrenderer.so | strings | grep -Fq "/data/data/com.siwadroid/files/rootfs/tmp/.vortek/V0"
-          unzip -p "$APK" lib/arm64-v8a/libgladiorenderer.so | strings | grep -Fq "/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0"
-          if unzip -p "$APK" lib/arm64-v8a/libwinlator.so lib/arm64-v8a/libvortekrenderer.so lib/arm64-v8a/libgladiorenderer.so | strings | grep -Fq "/data/data/com.winlator"; then
+          require_native_string libwinlator.so "/data/data/com.siwadroid/cache"
+          require_native_string libvortekrenderer.so "/data/data/com.siwadroid/files/rootfs/tmp/.vortek/V0"
+          require_native_string libgladiorenderer.so "/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0"
+          if unzip -p "$APK" lib/arm64-v8a/libwinlator.so lib/arm64-v8a/libvortekrenderer.so lib/arm64-v8a/libgladiorenderer.so | strings | grep -F "/data/data/com.winlator" >/dev/null; then
             echo "::error::A native runtime library still references the upstream application ID."
             exit 1
           fi
-          unzip -Z1 "$APK" | grep -Fxq "assets/rootfs.tzst"
-          unzip -Z1 "$APK" | grep -Fxq "assets/rootfs_patches.tzst"
-          unzip -Z1 "$APK" | grep -Fxq "assets/pulseaudio.tzst"
-          unzip -Z1 "$APK" | grep -Fxq "assets/container_pattern.tzst"
-          unzip -Z1 "$APK" | grep -Fxq "assets/box64/box64-0.4.4.tzst"
-          unzip -Z1 "$APK" | grep -Fxq "assets/graphics_driver/vortek-3.0.tzst"
-          unzip -Z1 "$APK" | grep -Fxq "assets/dxwrapper/dxvk-2.4.1.tzst"
+          echo "Verified no stale upstream app-private paths in native libraries."
+          require_entry "assets/rootfs.tzst"
+          require_entry "assets/rootfs_patches.tzst"
+          require_entry "assets/pulseaudio.tzst"
+          require_entry "assets/container_pattern.tzst"
+          require_entry "assets/box64/box64-0.4.4.tzst"
+          require_entry "assets/graphics_driver/vortek-3.0.tzst"
+          require_entry "assets/dxwrapper/dxvk-2.4.1.tzst"
           sha256sum "$APK"
 
       - name: Upload SiwaDroid playable-runtime APK
