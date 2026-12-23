@@ -2,6 +2,10 @@ package com.siwadroid;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.net.Uri;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -17,8 +21,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Spinner;
-import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -38,10 +40,13 @@ public final class MainActivity extends Activity {
 
     private static final String PREFS = "siwadroid_beta";
     private static final String[] PROFILES = {"EXPLORATION", "COMBAT", "HORSE", "SAILING"};
+    private static final int REQUEST_GAME_FOLDER = 7001;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicInteger surfaceGeneration = new AtomicInteger(0);
     private final AtomicBoolean renderInFlight = new AtomicBoolean(false);
     private final AtomicBoolean probeInFlight = new AtomicBoolean(false);
+    private final GameInputBridge gameInputBridge = new GameInputBridge();
+    private final AndroidController androidController = new AndroidController(gameInputBridge);
     private volatile boolean activityDestroyed;
     private SharedPreferences prefs;
     private LinearLayout root;
@@ -50,6 +55,9 @@ public final class MainActivity extends Activity {
     private Button renderButton;
     private Button refreshButton;
     private SurfaceView renderSurface;
+    private TextView inputStatus;
+    private TextView libraryStatus;
+    private String selectedGameFolder;
     private String selectedProfile = PROFILES[0];
     private boolean editControls;
     private boolean leftHanded;
@@ -112,6 +120,7 @@ public final class MainActivity extends Activity {
         frameCap = prefs.getInt("fps", 30);
         if (frameCap != 30 && frameCap != 45 && frameCap != 60) frameCap = 30;
         resolution = prefs.getString("resolution", "960 × 540");
+        selectedGameFolder = prefs.getString("game_folder_uri", null);
         if (!resolution.equals("854 × 480") && !resolution.equals("960 × 540")
                 && !resolution.equals("1280 × 720")) resolution = "960 × 540";
     }
@@ -136,9 +145,12 @@ public final class MainActivity extends Activity {
         nav.setPadding(0, dp(14), 0, dp(12));
         root.addView(nav);
         addNav(nav, "HOME", page.equals("HOME"), this::showHome);
+        addNav(nav, "LIBRARY", page.equals("LIBRARY"), this::showLibrary);
         addNav(nav, "CONTROLS", page.equals("CONTROLS"), this::showControls);
         addNav(nav, "SETTINGS", page.equals("SETTINGS"), this::showSettings);
         addNav(nav, "DEVICE", page.equals("DEVICE"), this::showDevice);
+        inputStatus = null;
+        libraryStatus = null;
     }
 
     private void showHome() {
@@ -231,37 +243,58 @@ public final class MainActivity extends Activity {
         root.addView(preview, new LinearLayout.LayoutParams(-1, dp(300)));
         int alpha = (int) (255 * controlOpacity / 100f);
         int tint = Color.argb(alpha, 225, 232, 245);
-        TextView movement = controlPill("MOVE", tint);
-        TextView camera = controlPill("CAMERA", tint);
+        VirtualJoystickView movement = new VirtualJoystickView(this);
+        movement.setAlpha(controlOpacity / 100f);
+        movement.setContentDescription("Movement joystick");
+        VirtualJoystickView camera = new VirtualJoystickView(this);
+        camera.setAlpha(controlOpacity / 100f);
+        camera.setContentDescription("Camera joystick");
         TextView attack = controlPill(selectedProfile.equals("SAILING") ? "FIRE" : "ATTACK", tint);
         TextView interact = controlPill(selectedProfile.equals("HORSE") ? "DISMOUNT" :
                 selectedProfile.equals("SAILING") ? "BOARD" : "INTERACT", tint);
         TextView dodge = controlPill(selectedProfile.equals("COMBAT") ? "DODGE" : "JUMP", tint);
-        FrameLayout.LayoutParams left = new FrameLayout.LayoutParams(dp(76 * controlScale / 100),
-                dp(76 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.RIGHT : Gravity.LEFT));
+        FrameLayout.LayoutParams left = new FrameLayout.LayoutParams(dp(112 * controlScale / 100),
+                dp(112 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.RIGHT : Gravity.LEFT));
         left.setMargins(dp(18), 0, dp(18), dp(18));
         preview.addView(movement, left);
-        makeDraggable(preview, movement, "move");
-        FrameLayout.LayoutParams cam = new FrameLayout.LayoutParams(dp(68 * controlScale / 100),
-                dp(68 * controlScale / 100), Gravity.TOP | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
-        cam.setMargins(dp(18), dp(20), dp(18), 0);
+        makeDraggableElement(preview, movement, "move_stick");
+        movement.setListener((x, y, active) -> gameInputBridge.axis("move", x, y));
+        FrameLayout.LayoutParams cam = new FrameLayout.LayoutParams(dp(104 * controlScale / 100),
+                dp(104 * controlScale / 100), Gravity.TOP | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
+        cam.setMargins(dp(18), dp(18), dp(18), 0);
         preview.addView(camera, cam);
-        makeDraggable(preview, camera, "camera");
+        makeDraggableElement(preview, camera, "camera_stick");
+        camera.setListener((x, y, active) -> gameInputBridge.axis("camera", x, y));
         FrameLayout.LayoutParams act = new FrameLayout.LayoutParams(dp(64 * controlScale / 100),
                 dp(64 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         act.setMargins(dp(18), 0, dp(18), dp(22));
         preview.addView(attack, act);
-        makeDraggable(preview, attack, "primary");
+        makeDraggable(preview, attack, "attack");
         FrameLayout.LayoutParams jump = new FrameLayout.LayoutParams(dp(52 * controlScale / 100),
                 dp(52 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         jump.setMargins(dp(18), 0, dp(94), dp(92));
         preview.addView(dodge, jump);
-        makeDraggable(preview, dodge, "secondary");
+        makeDraggable(preview, dodge, "dodge");
         FrameLayout.LayoutParams use = new FrameLayout.LayoutParams(dp(58 * controlScale / 100),
                 dp(58 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         use.setMargins(dp(92), 0, dp(18), dp(100));
         preview.addView(interact, use);
         makeDraggable(preview, interact, "interact");
+        inputStatus = body("INPUT TEST: touch controls and connected gamepads report here. Guest runtime is not connected.");
+        root.addView(inputStatus);
+        gameInputBridge.setListener(new GameInputBridge.Listener() {
+            @Override public void onAction(String action, boolean pressed) {
+                TextView target = inputStatus;
+                if (target != null) target.setText("INPUT TEST / " + action.toUpperCase(java.util.Locale.US)
+                        + (pressed ? " DOWN" : " UP") + "\\nGuest input: not connected");
+            }
+            @Override public void onAxis(String axis, float x, float y) {
+                TextView target = inputStatus;
+                if (target != null) target.setText(String.format(java.util.Locale.US,
+                        "INPUT TEST / %s X %.2f Y %.2f\\nGuest input: not connected",
+                        axis.toUpperCase(java.util.Locale.US), x, y));
+            }
+        });
         Button hand = actionButton(leftHanded ? "SWITCH TO RIGHT-HANDED" : "SWITCH TO LEFT-HANDED");
         root.addView(hand, matchWrap());
         hand.setOnClickListener(v -> { leftHanded = !leftHanded; savePreferences(); showControls(); });
@@ -279,6 +312,12 @@ public final class MainActivity extends Activity {
             root.addView(reset, matchWrap());
             reset.setOnClickListener(v -> {
                 controlScale = 100; controlOpacity = 72; leftHanded = false;
+                String prefix = "control_" + selectedProfile + "_";
+                SharedPreferences.Editor editor = prefs.edit();
+                for (String key : new String[]{"move_stick", "camera_stick", "attack", "dodge", "interact"}) {
+                    editor.remove(prefix + key + "_x").remove(prefix + key + "_y");
+                }
+                editor.apply();
                 savePreferences(); showControls();
             });
         }
@@ -289,9 +328,67 @@ public final class MainActivity extends Activity {
                 "Steer / camera / accelerate / fire / board");
     }
 
+    private void makeDraggableElement(FrameLayout parent, View control, String key) {
+        final String prefix = "control_" + selectedProfile + "_" + key;
+        int savedX = prefs.getInt(prefix + "_x", -1);
+        int savedY = prefs.getInt(prefix + "_y", -1);
+        if (savedX >= 0 && savedY >= 0) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) control.getLayoutParams();
+            lp.gravity = Gravity.TOP | Gravity.LEFT;
+            lp.leftMargin = savedX;
+            lp.topMargin = savedY;
+            control.setLayoutParams(lp);
+        }
+        control.setOnTouchListener((view, event) -> {
+            if (!editControls) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    gameInputBridge.action(key, true);
+                    return true;
+                }
+                if (event.getActionMasked() == MotionEvent.ACTION_UP
+                        || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    gameInputBridge.action(key, false);
+                    return true;
+                }
+                return true;
+            }
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    view.setTag(new float[]{event.getRawX(), event.getRawY(), view.getX(), view.getY()});
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    Object tag = view.getTag();
+                    if (!(tag instanceof float[])) return false;
+                    float[] start = (float[]) tag;
+                    int x = clamp((int)(start[2] + event.getRawX() - start[0]), 0,
+                            Math.max(0, parent.getWidth() - view.getWidth()));
+                    int y = clamp((int)(start[3] + event.getRawY() - start[1]), 0,
+                            Math.max(0, parent.getHeight() - view.getHeight()));
+                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
+                    lp.gravity = Gravity.TOP | Gravity.LEFT;
+                    lp.leftMargin = x;
+                    lp.topMargin = y;
+                    view.setLayoutParams(lp);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    FrameLayout.LayoutParams finalLp = (FrameLayout.LayoutParams)view.getLayoutParams();
+                    prefs.edit().putInt(prefix + "_x", finalLp.leftMargin)
+                            .putInt(prefix + "_y", finalLp.topMargin).apply();
+                    view.setTag(null);
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    view.setTag(null);
+                    return true;
+                default: return true;
+            }
+        });
+    }
+
     private void makeDraggable(FrameLayout parent, TextView control, String key) {
-        final String xKey = "control_x_" + key;
-        final String yKey = "control_y_" + key;
+        control.setClickable(true);
+        final String prefix = "control_" + selectedProfile + "_" + key;
+        final String xKey = prefix + "_x";
+        final String yKey = prefix + "_y";
         int savedX = prefs.getInt(xKey, -1);
         int savedY = prefs.getInt(yKey, -1);
         if (savedX >= 0 && savedY >= 0) {
@@ -349,6 +446,77 @@ public final class MainActivity extends Activity {
             @Override public void onStartTrackingTouch(SeekBar bar) { }
             @Override public void onStopTrackingTouch(SeekBar bar) { }
         });
+    }
+
+    private void showLibrary() {
+        resetRoot("LIBRARY");
+        addSection(root, "GAME LIBRARY", "Select your legally obtained Origins installation folder. SiwaDroid scans for the executable only; it does not download or bypass game licensing.");
+        Button choose = actionButton("SELECT GAME FOLDER");
+        root.addView(choose, matchWrap());
+        choose.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_GAME_FOLDER);
+        });
+        addSection(root, "SELECTED FOLDER", selectedGameFolder == null ? "No folder selected." : selectedGameFolder);
+        libraryStatus = body("Select a folder to scan for ACOrigins.exe.");
+        root.addView(libraryStatus);
+        Button scan = actionButton("SCAN FOR ACORIGINS.EXE");
+        root.addView(scan, matchWrap());
+        scan.setOnClickListener(v -> scanSelectedGameFolder());
+        Button clear = actionButton("REMOVE FOLDER ACCESS");
+        root.addView(clear, matchWrap());
+        clear.setOnClickListener(v -> {
+            if (selectedGameFolder != null) {
+                Uri old = Uri.parse(selectedGameFolder);
+                try { getContentResolver().releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                catch (SecurityException ignored) { }
+                try { getContentResolver().releasePersistableUriPermission(old, Intent.FLAG_GRANT_WRITE_URI_PERMISSION); }
+                catch (SecurityException ignored) { }
+            }
+            selectedGameFolder = null;
+            prefs.edit().remove("game_folder_uri").remove("game_executable_uri").apply();
+            showLibrary();
+        });
+        addSection(root, "LAUNCH STATUS", "Executable discovery is not game execution. Box64, Wine and a compatible graphics backend are not yet integrated.");
+        if (selectedGameFolder != null) scanSelectedGameFolder();
+    }
+
+    private void scanSelectedGameFolder() {
+        if (selectedGameFolder == null || libraryStatus == null) return;
+        final Uri tree = Uri.parse(selectedGameFolder);
+        final TextView target = libraryStatus;
+        target.setText("Scanning selected folder...");
+        try {
+            worker.execute(() -> {
+                GameLibraryStore.ScanResult result = GameLibraryStore.scan(this, tree);
+                runOnUiThread(() -> {
+                    if (activityDestroyed || libraryStatus != target) return;
+                    target.setText(result.message + "\\nFiles inspected: " + result.filesVisited
+                            + (result.relativePath == null ? "" : "\\nExecutable: " + result.relativePath));
+                    if (result.found) prefs.edit().putString("game_executable_uri", result.executableUri).apply();
+                    else prefs.edit().remove("game_executable_uri").apply();
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            target.setText("Scanner unavailable while app is shutting down.");
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_GAME_FOLDER || resultCode != RESULT_OK || data == null) return;
+        Uri tree = data.getData();
+        if (tree == null) return;
+        int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            getContentResolver().takePersistableUriPermission(tree, flags);
+            selectedGameFolder = tree.toString();
+            prefs.edit().putString("game_folder_uri", selectedGameFolder).remove("game_executable_uri").apply();
+            showLibrary();
+        } catch (SecurityException e) {
+            Toast.makeText(this, "Android did not grant persistent folder access.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showSettings() {
@@ -496,6 +664,16 @@ public final class MainActivity extends Activity {
         StringBuilder b = new StringBuilder();
         for (String value : values) { if (b.length() > 0) b.append(", "); b.append(value); }
         return b.toString();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (androidController.dispatchKey(event)) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (androidController.dispatchMotion(event)) return true;
+        return super.dispatchGenericMotionEvent(event);
     }
 
     @Override protected void onDestroy() {
