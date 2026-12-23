@@ -6,7 +6,7 @@ Experimental Android-native Windows compatibility and execution-layer research p
 
 - Multi-ABI Android APK: `arm64-v8a`, `armeabi-v7a`, and `x86_64`.
 - Native Vulkan physical-device and capability diagnostics.
-- Android Vulkan surface, swapchain, render-pass, and presentation smoke test, with explicit checks for required extensions, surface formats/modes, queue support, and swapchain capabilities.
+- Android Vulkan surface and swapchain renderer with a shader-backed, depth-tested, vertex-coloured 3D cube draw; explicit checks cover required extensions, surface formats/modes, queue support, and swapchain capabilities.
 - Host profile: ABI family, available CPU cores, total/available RAM, app memory class, and low-memory threshold.
 - Conservative runtime working-set policy based on live available RAM and total system RAM; this is a ceiling estimate, not a memory reservation.
 - Thermal-state reporting on Android versions that expose the thermal API.
@@ -14,7 +14,7 @@ Experimental Android-native Windows compatibility and execution-layer research p
 - Vulkan rendering work is dispatched off the Android UI thread; stale surface results are discarded after lifecycle changes.
 - Stable signing is retained through the existing CI secrets and keystore workflow.
 
-The Vulkan smoke test currently clears and presents a frame. It is not yet a textured 3D scene, and it does not establish Direct3D or Windows-game compatibility.
+The current scene is a single-frame 3D pipeline validation: vertex/index buffers, vertex and fragment shaders, push constants, depth testing, and swapchain presentation. It is not yet textured, animated, or a game renderer, and it does not establish Direct3D or Windows-game compatibility.
 
 ## Architecture and compatibility status
 
@@ -34,6 +34,6 @@ The app targets Android 8.0 (API 26) and newer, with native builds for the three
 
 ## Build and validation
 
-GitHub Actions runs JVM policy tests, builds the APK using Android SDK, NDK, CMake, and Gradle, then verifies that all three native ABI libraries are actually packaged. A successful CI build proves compilation and packaging only. Real-device Vulkan presentation and sustained rendering must be tested on hardware.
+GitHub Actions runs JVM policy tests, builds the APK using Android SDK, NDK, CMake, and Gradle, validates the GLSL-to-SPIR-V output, runs JVM policy tests, builds the APK, and verifies that all three native ABI libraries are actually packaged. A successful CI build proves compilation and packaging only. Real-device Vulkan presentation and sustained rendering must be tested on hardware.
 
 Only original code and properly licensed dependencies/assets belong in this repository. Do not commit commercial game files, cracks, DRM-bypass components, or unlicensed third-party binaries.
