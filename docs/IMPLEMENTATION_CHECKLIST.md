@@ -23,8 +23,9 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [x] Add HTTPS download, partial-file cleanup and checksum validation.
 - [x] Add bounded tar/Zstandard extraction, path checks, symlink and hardlink handling, and permission-bit sanitization.
 - [x] Add staging directory, previous-runtime backup and activation rollback path.
+- [x] Preserve existing `/home` user data and `/opt/installed-wine` payloads during a base-rootfs repair; unit-test copy and path-containment behavior.
 - [x] Wire an explicit Library-page install/repair action with progress reporting.
-- [ ] Pass the complete current CI run after the latest repair-preservation and Wine-detection changes.
+- [x] Pass JVM tests for the latest installer code and complete CI run #119.
 - [ ] Validate the exact rootfs/Box64 extraction and first process launch on an ARM64 Android device.
 - [ ] Add a glibc shell smoke test and execute an x86-64 Linux test program through Box64.
 - [ ] Validate update/repair preserves user home and an installed Wine payload on-device.
@@ -56,7 +57,8 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [x] Add third-party licence texts/notices for the Winlator app source, Box64, Commons Compress and zstd-jni/Zstandard.
 - [ ] Audit package-level licences/notices inside the Linux rootfs before mirroring or redistributing that payload.
 - [x] CI run #89 passed JVM tests, APK compilation, and native-library checks for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
-- [ ] CI must pass again on the latest source after the current code changes.
+- [x] CI run #119 passed JVM tests, APK compilation, and checks for both `libsiwadroid_vulkan.so` and `libzstd-jni-1.5.6-10.so` in all three APK ABIs.
+- [x] Build app version `0.9.0-beta.2` with versionCode `10`.
 - [ ] Install and smoke-test the latest APK on the reference Android device.
 
 ## Current status
