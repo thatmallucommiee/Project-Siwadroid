@@ -19,18 +19,22 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Accept Android SDK licenses
+      - name: Locate Android SDK and accept licences
         shell: bash
         run: |
-          SDK_ROOT="/usr/local/lib/android/sdk"
-          SDKMANAGER="$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager"
-          test -x "$SDKMANAGER"
-          {
-            echo "ANDROID_HOME=$SDK_ROOT"
-            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
-            echo "$SDK_ROOT/platform-tools"
-            echo "$SDK_ROOT/cmdline-tools/16.0/bin"
-          } >> "$GITHUB_ENV"
+          set -euo pipefail
+          SDKMANAGER="$(find /usr/local/lib/android /opt -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager was not present on this runner."
+            find /usr/local/lib /opt -maxdepth 5 -type d -iname '*android*' -print 2>/dev/null | head -80
+            exit 1
+          fi
+          SDK_ROOT="$(cd "$(dirname "$SDKMANAGER")/../../.." && pwd)"
+          echo "Using SDK root: $SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
       - uses: gradle/actions/setup-gradle@v4
         with:
