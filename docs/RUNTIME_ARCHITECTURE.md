@@ -4,7 +4,7 @@
 
 SiwaDroid is an Origins-specific Android application. The target APK has one game library entry, one game setup flow and one Play action. The user-facing app must not expose a generic Windows desktop, container manager or unrelated installer shortcuts.
 
-Origins remains a Windows PC executable. Running it on Android requires compatibility technology unless a separate native Android port is produced. The current prototype uses a pinned upstream Android compatibility engine; the future SiwaDroid UI will call that engine through a narrow launch/session adapter.
+Origins remains a Windows PC executable. Running it on Android requires compatibility technology unless a separate native Android port is produced. The current prototype uses a pinned upstream Android compatibility engine; the SiwaDroid-owned Origins launcher calls the engine through its internal XServerDisplayActivity launch path.
 
 ## Intended layers
 
@@ -14,7 +14,7 @@ Origins remains a Windows PC executable. Running it on Android requires compatib
 4. **Graphics bridge** — Vortek mediates guest Vulkan work to the Android Vulkan driver; Gladio provides the selected OpenGL path; DXVK translates D3D11 to Vulkan.
 5. **Audio and input adapters** — guest audio output, Android touch input, physical controllers and focus/lifecycle handling.
 
-The current delivery still uses the upstream app shell. Replacing it with layer 1 is the next major milestone. The runtime layers are not evidence of a native game port.
+The current delivery uses a SiwaDroid-owned launcher for layer 1 and the pinned upstream app for the compatibility services. Launcher mode bypasses upstream fragment/navigation creation but retains the RootFSInstaller bootstrap. The runtime layers are not evidence of a native game port.
 
 ## Current execution path
 
@@ -36,7 +36,7 @@ Reference device: POCO X7 5G, Dimensity 7300-Ultra, Mali-G615 MC2, 8 GB RAM, And
 
 Initial settings are 960×540, Box64 PERFORMANCE, Vortek 3.0, Gladio 1.2 and DXVK 2.4.1. They remain provisional until tested on the phone.
 
-The user-reported game directory is `Download/ACOrigins/Assassins Creed Origins/`. The corresponding Downloads-drive path is `D:/ACOrigins/Assassins Creed Origins/ACOrigins.exe`. The final shell must support SAF folder selection and translate the granted URI into a runtime-readable path; it must not assume the URI itself is a Win32 path.
+The user-reported game directory is `Download/ACOrigins/Assassins Creed Origins/`. The corresponding Downloads-drive path is `D:/ACOrigins/Assassins Creed Origins/ACOrigins.exe`. The launcher requests All files access, persists a SAF tree grant, resolves primary shared-storage document IDs to a host filesystem path, validates `ACOrigins.exe` and non-empty `DataPC*.forge` archives, and starts the executable through the Downloads drive mapping. This filesystem bridge has not yet been verified on the reference phone.
 
 ## Input architecture
 
@@ -46,7 +46,7 @@ Reusable prototype code retained under `android-shell/src/main/java/com/siwadroi
 - `VirtualJoystickView`: touch joystick/control primitive.
 - `GameLibraryStore`: bounded SAF directory scan for `ACOrigins.exe`.
 
-These files are not yet connected to the guest input channel. The app must adapt events into the upstream X server/guest input path and verify them in Origins. Local Java callbacks alone do not move the in-game character or camera.
+The shipped launcher generates a ControlsProfile using upstream ControlElement bindings (WASD stick, mouse camera trackpad and game actions) and attaches it to direct X-server launches. The upstream engine also handles Android external controllers. The separate `android-shell/` bridge classes remain prototype code and are not the transport used by the current APK. Actual in-game response still requires device testing.
 
 ## Build and legal boundaries
 
