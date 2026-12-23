@@ -235,10 +235,10 @@ public final class MainActivity extends Activity {
         edit.setOnClickListener(v -> { editControls = !editControls; showControls(); });
         if (editControls) {
             addSlider("BUTTON SIZE", 70, 140, controlScale, value -> {
-                controlScale = value; savePreferences(); updatePreviewOnly();
+                controlScale = value; savePreferences();
             });
             addSlider("BUTTON OPACITY", 25, 100, controlOpacity, value -> {
-                controlOpacity = value; savePreferences(); updatePreviewOnly();
+                controlOpacity = value; savePreferences();
             });
             Button reset = actionButton("RESET CONTROL LAYOUT");
             root.addView(reset, matchWrap());
@@ -252,11 +252,6 @@ public final class MainActivity extends Activity {
                 selectedProfile.equals("COMBAT") ? "Move / camera / attack / dodge / interact" :
                 selectedProfile.equals("HORSE") ? "Steer / camera / accelerate / brake / dismount" :
                 "Steer / camera / accelerate / fire / board");
-    }
-
-    private void updatePreviewOnly() {
-        // Rebuild the preview to apply size and opacity without changing the selected profile.
-        showControls();
     }
 
     private interface IntChange { void changed(int value); }
