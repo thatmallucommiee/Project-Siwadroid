@@ -291,12 +291,12 @@ public final class MainActivity extends Activity {
             @Override public void onAction(String action, boolean pressed) {
                 TextView target = inputStatus;
                 if (target != null) target.setText("INPUT TEST / " + action.toUpperCase(java.util.Locale.US)
-                        + (pressed ? " DOWN" : " UP") + "\\nGuest input: not connected");
+                        + (pressed ? " DOWN" : " UP") + "\nGuest input: not connected");
             }
             @Override public void onAxis(String axis, float x, float y) {
                 TextView target = inputStatus;
                 if (target != null) target.setText(String.format(java.util.Locale.US,
-                        "INPUT TEST / %s X %.2f Y %.2f\\nGuest input: not connected",
+                        "INPUT TEST / %s X %.2f Y %.2f\nGuest input: not connected",
                         axis.toUpperCase(java.util.Locale.US), x, y));
             }
         });
@@ -518,14 +518,14 @@ public final class MainActivity extends Activity {
                                 } else {
                                     progress = (completed / (1024L * 1024L)) + " MiB extracted";
                                 }
-                                target.setText(stage + "\\n" + progress);
+                                target.setText(stage + "\n" + progress);
                             });
                         });
                 runtimeInstallInFlight.set(false);
                 runOnUiThread(() -> {
                     if (activityDestroyed || libraryStatus != target) return;
-                    target.setText((result.success ? "BASE RUNTIME INSTALLED\\n" : "BASE RUNTIME INSTALL FAILED\\n")
-                            + result.message + "\\n\\n" + RuntimeStatus.report(this));
+                    target.setText((result.success ? "BASE RUNTIME INSTALLED\n" : "BASE RUNTIME INSTALL FAILED\n")
+                            + result.message + "\n\n" + RuntimeStatus.report(this));
                     if (runtimeInstallButton != null) runtimeInstallButton.setEnabled(true);
                 });
             });
@@ -727,14 +727,14 @@ public final class MainActivity extends Activity {
         for (int id : InputDevice.getDeviceIds()) {
             InputDevice device = InputDevice.getDevice(id);
             if (!AndroidController.isGamepad(device)) continue;
-            if (count++ > 0) report.append("\\n");
+            if (count++ > 0) report.append("\n");
             report.append(device.getName())
                     .append("  /  vendor 0x").append(Integer.toHexString(device.getVendorId()))
                     .append("  /  product 0x").append(Integer.toHexString(device.getProductId()));
         }
         if (count == 0) return "No gamepad detected. Bluetooth and USB controllers are supported by the Android input mapper.";
-        return count + " controller(s) detected\\n" + report
-                + "\\nInput is currently reported by SiwaDroid but is not yet forwarded to a Windows game.";
+        return count + " controller(s) detected\n" + report
+                + "\nInput is currently reported by SiwaDroid but is not yet forwarded to a Windows game.";
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
