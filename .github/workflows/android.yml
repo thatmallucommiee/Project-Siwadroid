@@ -38,7 +38,23 @@ jobs:
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Restore persistent signing key
+        if: github.event_name != 'pull_request'
+        env:
+          SIWADROID_KEYSTORE_BASE64: ${{ secrets.SIWADROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$SIWADROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Missing repository secret SIWADROID_KEYSTORE_BASE64. Add the signing secrets in GitHub Settings."
+            exit 1
+          fi
+          echo "$SIWADROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/siwadroid-release.jks"
+          echo "SIWADROID_KEYSTORE_PATH=$RUNNER_TEMP/siwadroid-release.jks" >> "$GITHUB_ENV"
+
       - name: Build debug APK
+        env:
+          SIWADROID_KEYSTORE_PASSWORD: ${{ secrets.SIWADROID_KEYSTORE_PASSWORD }}
+          SIWADROID_KEY_ALIAS: ${{ secrets.SIWADROID_KEY_ALIAS }}
+          SIWADROID_KEY_PASSWORD: ${{ secrets.SIWADROID_KEY_PASSWORD }}
         run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
