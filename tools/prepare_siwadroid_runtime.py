@@ -45,9 +45,9 @@ def main() -> None:
     build_gradle = app / "build.gradle"
     replace_once(build_gradle, "applicationId 'com.winlator'",
                  "applicationId 'com.siwadroid'", "application ID")
-    replace_once(build_gradle, "versionCode 34", "versionCode 12", "version code")
+    replace_once(build_gradle, "versionCode 34", "versionCode 13", "version code")
     replace_once(build_gradle, 'versionName "11.3"',
-                 'versionName "1.0.0-alpha.2"', "version name")
+                 'versionName "1.0.0-alpha.3"', "version name")
 
     gradle = build_gradle.read_text(encoding="utf-8")
     if "SIWADROID_KEYSTORE_PATH" not in gradle:
@@ -77,8 +77,45 @@ def main() -> None:
     # Give SiwaDroid its own Android content-provider authority and private path.
     manifest = app / "src/main/AndroidManifest.xml"
     replace_once(manifest, 'android:authorities="com.winlator.FileProvider"',
-                 'android:authorities="${applicationId}.FileProvider"',
+                 'android:authorities="com.siwadroid.FileProvider"',
                  "FileProvider authority")
+
+    replace_once(
+        manifest,
+        '    <uses-permission android:name="android.permission.INTERNET"/>',
+        '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+        '    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>',
+        "game-folder storage access permission",
+    )
+
+    launcher_activity = """        <activity android:name="com.winlator.MainActivity"
+            android:theme="@style/AppThemeDark"
+            android:exported="true"
+            android:screenOrientation="sensor"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>"""
+    siwadroid_activities = """        <activity android:name="com.winlator.MainActivity"
+            android:theme="@style/AppThemeDark"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation" />
+
+        <activity android:name="com.winlator.OriginsActivity"
+            android:theme="@style/AppThemeDark"
+            android:exported="true"
+            android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>"""
+    replace_once(manifest, launcher_activity, siwadroid_activities,
+                 "Origins-only launcher activity")
 
     strings = app / "src/main/res/values/strings.xml"
     replace_once(strings, "<string name=\"app_name\">Winlator</string>",
@@ -113,6 +150,22 @@ def main() -> None:
 
     xserver_activity = app / "src/main/java/com/winlator/XServerDisplayActivity.java"
     xserver_source = xserver_activity.read_text(encoding="utf-8")
+
+    controls_block = """        if (shortcut == null && container != null) {
+            String controlsProfile = container.getExtra("controlsProfile");
+            if (!controlsProfile.isEmpty()) {
+                ControlsProfile profile = inputControlsManager.getProfile(Integer.parseInt(controlsProfile));
+                if (profile != null) showInputControls(profile);
+            }
+        }
+
+"""
+    controls_anchor = "        if (MainActivity.DEBUG_MODE) rootView.addView(AppUtils.createDebugMsgTextView(this));"
+    if controls_block not in xserver_source:
+        if controls_anchor not in xserver_source:
+            raise RuntimeError("XServer input-controls attachment point missing")
+        xserver_source = xserver_source.replace(controls_anchor, controls_block+controls_anchor, 1)
+        xserver_activity.write_text(xserver_source, encoding="utf-8")
     old_prefix = '            cmdArgs = "/dir "+StringUtils.escapeDOSPath(execDir)'
     new_command = r'''            cmdArgs = (!execDir.isEmpty() ? "/dir "+StringUtils.escapeDOSPath(execDir)+" " : "")+"\""+filename+"\""+execArgs;'''
     if new_command not in xserver_source:
@@ -129,6 +182,14 @@ def main() -> None:
     # runtime APK. Patching only the prototype app resources is not sufficient:
     # this workflow builds vendor/winlator-app as the delivered application.
     project_root = pathlib.Path(__file__).resolve().parents[1]
+
+    origins_activity_source = project_root / "engine-shell/OriginsActivity.java"
+    origins_activity_target = app / "src/main/java/com/winlator/OriginsActivity.java"
+    if not origins_activity_source.is_file():
+        raise RuntimeError(f"Origins-only launcher source is missing: {origins_activity_source}")
+    origins_activity_target.parent.mkdir(parents=True, exist_ok=True)
+    origins_activity_target.write_bytes(origins_activity_source.read_bytes())
+
     launcher_assets = {
         "branding/android-res/drawable/ic_launcher_foreground.xml":
             "src/main/res/drawable/ic_launcher_foreground.xml",
@@ -225,6 +286,7 @@ def main() -> None:
         "import com.winlator.container.GraphicsDrivers;",
         "import org.json.JSONException;",
         "org.json.JSONObject;",
+        "org.json.JSONArray;",
         "import com.winlator.core.StringUtils;",
         "import com.winlator.core.FileUtils;",
         "import java.io.File;",
@@ -254,22 +316,11 @@ def main() -> None:
             }
             for (com.winlator.container.Container existing : manager.getContainers()) {
                 if ("SiwaDroid - Assassin's Creed Origins".equals(existing.getName())) {
-                    createOriginsShortcut(existing);
-                    android.content.SharedPreferences preferences =
-                            PreferenceManager.getDefaultSharedPreferences(getContext());
-                    boolean firstProfileSetup =
-                            !preferences.getBoolean("siwadroid_origins_profile_bootstrapped", false);
-                    if (firstProfileSetup) {
-                        preferences.edit()
-                                .putBoolean("show_shortcuts_first", true)
-                                .putBoolean("siwadroid_origins_profile_bootstrapped", true)
-                                .apply();
-                        ((MainActivity)getActivity()).showFragment(new ShortcutsFragment());
-                    }
+                    prepareOriginsContainer(existing);
                     return;
                 }
             }
-            if (!manager.getContainers().isEmpty() || originsBootstrapInProgress) return;
+            if (originsBootstrapInProgress) return;
 
             originsBootstrapInProgress = true;
             try {
@@ -284,17 +335,8 @@ def main() -> None:
                     originsBootstrapInProgress = false;
                     if (!isAdded()) return;
                     if (container != null) {
-                        createOriginsShortcut(container);
+                        prepareOriginsContainer(container);
                         loadContainersList();
-                        PreferenceManager.getDefaultSharedPreferences(getContext())
-                                .edit()
-                                .putBoolean("show_shortcuts_first", true)
-                                .putBoolean("siwadroid_origins_profile_bootstrapped", true)
-                                .apply();
-                        Toast.makeText(getContext(),
-                                "Profile ready. Put the licensed game in Download/Assassin's Creed Origins and ",
-                                Toast.LENGTH_LONG).show();
-                        ((MainActivity)getActivity()).showFragment(new ShortcutsFragment());
                     } else {
                         emptyTextView.setText("Could not create the Origins profile. Use + to retry.");
                     }
@@ -310,6 +352,102 @@ def main() -> None:
         if field_anchor not in source:
             raise RuntimeError("ContainersFragment bootstrap field anchor missing")
         source = source.replace(field_anchor, fields, 1)
+
+    private int ensureOriginsControlsProfile() {
+        com.winlator.inputcontrols.InputControlsManager controlsManager =
+                new com.winlator.inputcontrols.InputControlsManager(getContext());
+        for (com.winlator.inputcontrols.ControlsProfile profile : controlsManager.getProfiles(true)) {
+            if ("Assassin's Creed Origins".equals(profile.getName())) return profile.id;
+        }
+
+        com.winlator.inputcontrols.ControlsProfile profile =
+                controlsManager.createProfile("Assassin's Creed Origins");
+        try {
+            JSONObject data = new JSONObject();
+            data.put("id", profile.id);
+            data.put("name", "Assassin's Creed Origins");
+            data.put("cursorSpeed", 1.15);
+            JSONArray elements = new JSONArray();
+
+            addOriginsControl(elements, "STICK", "CIRCLE",
+                    new String[]{"KEY_W", "KEY_D", "KEY_S", "KEY_A"},
+                    1.18f, 0.12f, 0.74f, "MOVE");
+            addOriginsControl(elements, "TRACKPAD", "CIRCLE",
+                    new String[]{"MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"},
+                    1.20f, 0.72f, 0.72f, "CAMERA");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"MOUSE_LEFT_BUTTON", "NONE", "NONE", "NONE"},
+                    0.90f, 0.91f, 0.77f, "ATTACK");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"MOUSE_RIGHT_BUTTON", "NONE", "NONE", "NONE"},
+                    0.82f, 0.77f, 0.57f, "AIM");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_SPACE", "NONE", "NONE", "NONE"},
+                    0.85f, 0.91f, 0.59f, "PARKOUR");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_E", "NONE", "NONE", "NONE"},
+                    0.80f, 0.78f, 0.88f, "INTERACT");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_F", "NONE", "NONE", "NONE"},
+                    0.78f, 0.63f, 0.86f, "ASSASSINATE");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_SHIFT_L", "NONE", "NONE", "NONE"},
+                    0.78f, 0.12f, 0.48f, "SPRINT");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_Q", "NONE", "NONE", "NONE"},
+                    0.72f, 0.50f, 0.88f, "TOOL");
+            addOriginsControl(elements, "BUTTON", "ROUND_RECT",
+                    new String[]{"KEY_TAB", "NONE", "NONE", "NONE"},
+                    0.68f, 0.50f, 0.11f, "MAP");
+            addOriginsControl(elements, "BUTTON", "ROUND_RECT",
+                    new String[]{"KEY_ESC", "NONE", "NONE", "NONE"},
+                    0.68f, 0.13f, 0.11f, "MENU");
+
+            data.put("elements", elements);
+            FileUtils.writeString(
+                    com.winlator.inputcontrols.ControlsProfile.getProfileFile(getContext(), profile.id),
+                    data.toString());
+        } catch (JSONException error) {
+            android.util.Log.e("SiwaDroid", "Could not create Origins touch controls", error);
+        }
+        return profile.id;
+    }
+
+    private void addOriginsControl(JSONArray elements, String type, String shape,
+                                   String[] bindings, float scale, float x, float y,
+                                   String text) throws JSONException {
+        JSONObject element = new JSONObject();
+        element.put("type", type);
+        element.put("shape", shape);
+        JSONArray bindingArray = new JSONArray();
+        for (String binding : bindings) bindingArray.put(binding);
+        element.put("bindings", bindingArray);
+        element.put("scale", scale);
+        element.put("opacity", 0.68);
+        element.put("x", x);
+        element.put("y", y);
+        element.put("toggleSwitch", false);
+        element.put("text", text);
+        element.put("iconId", 0);
+        elements.put(element);
+    }
+
+    private void prepareOriginsContainer(com.winlator.container.Container container) {
+        int controlsProfileId = ensureOriginsControlsProfile();
+        container.putExtra("controlsProfile", String.valueOf(controlsProfileId));
+        container.setHUDMode((byte)com.winlator.widget.FrameRating.Mode.FULL.ordinal());
+        if (container.getGraphicsDriver().isEmpty())
+            container.setGraphicsDriver(GraphicsDrivers.getDefaultDriver(getContext()));
+        if (container.getDXWrapper().isEmpty())
+            container.setDXWrapper(DXWrappers.DXVK);
+        if (container.getBox64Preset().isEmpty())
+            container.setBox64Preset(Box64Preset.PERFORMANCE);
+        container.saveData();
+
+        File desktop = new File(container.getUserDir(), "Desktop");
+        FileUtils.delete(new File(desktop, "Assassin's Creed Origins.desktop"));
+        FileUtils.delete(new File(desktop, "Install Ubisoft Connect.desktop"));
+    }
 
     method_anchor = "    private void loadContainersList() {"
     method = """    private void createOriginsShortcut(com.winlator.container.Container container) {
@@ -373,7 +511,7 @@ def main() -> None:
     fragment.write_text(source, encoding="utf-8")
 
     print("Prepared SiwaDroid engine from pinned Winlator source.")
-    print("Package: com.siwadroid | Version: 1.0.0-alpha.2 | Default game profile: Origins")
+    print("Package: com.siwadroid | Version: 1.0.0-alpha.2 | Origins-only launcher and touch profile")
 
 
 if __name__ == "__main__":
