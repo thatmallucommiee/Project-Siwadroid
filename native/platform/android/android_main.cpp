@@ -57,7 +57,6 @@ void handleCommand(android_app* app, const std::int32_t command) {
 }
 
 extern "C" void android_main(android_app* app) {
-    app_dummy();
     AppState state;
     app->userData = &state;
     app->onAppCmd = handleCommand;
