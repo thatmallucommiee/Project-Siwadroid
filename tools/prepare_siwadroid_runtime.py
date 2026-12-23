@@ -117,7 +117,7 @@ def main() -> None:
         target_asset.write_bytes(source_asset.read_bytes())
 
     replace_once(manifest, 'android:icon="@mipmap/ic_launcher"',
-                 'android:icon="@mipmap/ic_launcher"\\n        android:roundIcon="@mipmap/ic_launcher_round"',
+                 'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"',
                  "round launcher icon resource")
 
     # Upstream native renderers use the old app id in private socket/cache paths.
