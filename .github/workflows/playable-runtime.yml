@@ -63,6 +63,11 @@ jobs:
           grep -Fq 'new File(rootPath, relativePath)' vendor/winlator-app/app/src/main/java/com/winlator/xconnector/UnixSocketConfig.java
           grep -Fq 'UnixSocketConfig.create(rootPath, UnixSocketConfig.VORTEK_SERVER_PATH)' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
           grep -Fq 'UnixSocketConfig.create(rootPath, UnixSocketConfig.XSERVER_PATH)' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
+          grep -Fq 'com.winlator.OriginsActivity' vendor/winlator-app/app/src/main/AndroidManifest.xml
+          grep -Fq 'android.permission.MANAGE_EXTERNAL_STORAGE' vendor/winlator-app/app/src/main/AndroidManifest.xml
+          grep -Fq 'String controlsProfile = container.getExtra("controlsProfile")' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
+          grep -Fq 'ensureOriginsControlsProfile' vendor/winlator-app/app/src/main/java/com/winlator/ContainersFragment.java
+          grep -Fq 'FileUtils.delete(new File(desktop, "Install Ubisoft Connect.desktop"))' vendor/winlator-app/app/src/main/java/com/winlator/ContainersFragment.java
           grep -Fq 'return index < 0 ? "" : path.substring(0, index);' vendor/winlator-app/app/src/main/java/com/winlator/core/FileUtils.java
           grep -Fq '(!execDir.isEmpty() ? "/dir "' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
           ! grep -Fq 'installerContents' vendor/winlator-app/app/src/main/java/com/winlator/ContainersFragment.java
@@ -86,8 +91,9 @@ jobs:
           test -s "$APK"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           BADGING="$("$AAPT" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='com.siwadroid' versionCode='12'"
+          echo "$BADGING" | grep -F "package: name='com.siwadroid' versionCode='13'"
           echo "$BADGING" | grep -F "application-label:'SiwaDroid'"
+          echo "$BADGING" | grep -F "launchable-activity: name='com.winlator.OriginsActivity'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           require_entry() {
@@ -122,6 +128,11 @@ jobs:
           }
           require_dex_string "/tmp/.vortek/V0"
           require_dex_string "/tmp/.X11-unix/X0"
+          require_dex_string "com.winlator.OriginsActivity"
+          require_dex_string "GRANT GAME FOLDER ACCESS"
+          require_dex_string "PLAY ORIGINS"
+          require_dex_string "PERFORMANCE"
+          require_dex_string "ASSASSIN'S CREED ORIGINS"
           if unzip -p "$APK" lib/arm64-v8a/libwinlator.so lib/arm64-v8a/libvortekrenderer.so lib/arm64-v8a/libgladiorenderer.so | strings | grep -F "/data/data/com.winlator" >/dev/null; then
             echo "::error::A native runtime library still references the upstream application ID."
             exit 1
@@ -147,7 +158,7 @@ jobs:
       - name: Upload SiwaDroid playable-runtime APK
         uses: actions/upload-artifact@v4
         with:
-          name: SiwaDroid-1.0.0-alpha.2-arm64-apk
+          name: SiwaDroid-1.0.0-alpha.3-arm64-apk
           path: vendor/winlator-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 90
