@@ -3,6 +3,9 @@ package com.siwadroid;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -11,6 +14,17 @@ import static org.junit.Assert.fail;
 
 public class RuntimeBundleInstallerTest {
     private final Path root = Paths.get("/tmp/siwadroid-test-root").toAbsolutePath().normalize();
+
+    @Test public void computesGitBlobSha1WithNulSeparatedObjectHeader() throws Exception {
+        File file = File.createTempFile("siwadroid-git-blob", ".txt");
+        try {
+            Files.write(file.toPath(), "test\\n".getBytes(StandardCharsets.UTF_8));
+            assertEquals("9daeafb9864cf43055ae93beb0afd6c7d144bfa4",
+                    RuntimeBundleInstaller.gitBlobSha1(file));
+        } finally {
+            file.delete();
+        }
+    }
 
     @Test public void normalArchivePathsStayUnderRoot() throws Exception {
         assertEquals(root.resolve("usr/bin/box64"),
