@@ -142,6 +142,15 @@ def main() -> None:
                 }
                 return;
             }
+            for (com.winlator.container.Container existing : manager.getContainers()) {
+                if ("SiwaDroid - Assassin's Creed Origins".equals(existing.getName())) {
+                    createOriginsShortcut(existing);
+                    PreferenceManager.getDefaultSharedPreferences(getContext())
+                            .edit().putBoolean("show_shortcuts_first", true).apply();
+                    ((MainActivity)getActivity()).showFragment(new ShortcutsFragment());
+                    return;
+                }
+            }
             if (!manager.getContainers().isEmpty() || originsBootstrapInProgress) return;
 
             originsBootstrapInProgress = true;
