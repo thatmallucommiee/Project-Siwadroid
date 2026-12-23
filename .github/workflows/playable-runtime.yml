@@ -1,4 +1,4 @@
-name: SiwaDroid Playable Runtime Build
+name: SiwaDroid Origins APK Build
 
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-siwadroid-runtime:
-    name: Build SiwaDroid with Winlator/Vortek engine
+    name: Build Origins-targeted compatibility APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out SiwaDroid
@@ -63,6 +63,9 @@ jobs:
           grep -Fq 'new File(rootPath, relativePath)' vendor/winlator-app/app/src/main/java/com/winlator/xconnector/UnixSocketConfig.java
           grep -Fq 'UnixSocketConfig.create(rootPath, UnixSocketConfig.VORTEK_SERVER_PATH)' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
           grep -Fq 'UnixSocketConfig.create(rootPath, UnixSocketConfig.XSERVER_PATH)' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
+          grep -Fq 'return index < 0 ? "" : path.substring(0, index);' vendor/winlator-app/app/src/main/java/com/winlator/core/FileUtils.java
+          grep -Fq '(!execDir.isEmpty() ? "/dir "' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
+          ! grep -Fq 'installerContents' vendor/winlator-app/app/src/main/java/com/winlator/ContainersFragment.java
 
       - name: Build arm64 SiwaDroid APK
         working-directory: vendor/winlator-app
@@ -83,7 +86,7 @@ jobs:
           test -s "$APK"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           BADGING="$("$AAPT" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='com.siwadroid' versionCode='11'"
+          echo "$BADGING" | grep -F "package: name='com.siwadroid' versionCode='12'"
           echo "$BADGING" | grep -F "application-label:'SiwaDroid'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
@@ -144,7 +147,7 @@ jobs:
       - name: Upload SiwaDroid playable-runtime APK
         uses: actions/upload-artifact@v4
         with:
-          name: SiwaDroid-1.0.0-alpha.1-arm64-apk
+          name: SiwaDroid-1.0.0-alpha.2-arm64-apk
           path: vendor/winlator-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 90
