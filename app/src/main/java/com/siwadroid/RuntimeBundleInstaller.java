@@ -250,9 +250,16 @@ public final class RuntimeBundleInstaller {
 
     private static void copyUnixModeIfAvailable(Path source, Path destination) {
         try {
-            Object mode = Files.getAttribute(source, "unix:mode", LinkOption.NOFOLLOW_LINKS);
-            if (mode instanceof Number) chmod(destination.toFile(), safeTarMode(((Number) mode).intValue()));
-        } catch (IOException | UnsupportedOperationException | IllegalArgumentException ignored) {
+            Object value = Files.getAttribute(source, "unix:mode", LinkOption.NOFOLLOW_LINKS);
+            if (!(value instanceof Number)) return;
+            int mode = safeTarMode(((Number) value).intValue());
+            File copy = destination.toFile();
+            // Use the Java File permission API here: this helper is also exercised
+            // by local JVM tests where android.system.Os is only a stub.
+            copy.setReadable((mode & 0444) != 0, false);
+            copy.setWritable((mode & 0222) != 0, false);
+            copy.setExecutable((mode & 0111) != 0, false);
+        } catch (IOException | UnsupportedOperationException | IllegalArgumentException | SecurityException ignored) {
             // Preserve contents and retain the safe permissions of the app filesystem.
         }
     }
