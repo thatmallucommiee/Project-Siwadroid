@@ -420,7 +420,7 @@ public final class RuntimeBundleInstaller {
         return null;
     }
 
-    private static String gitBlobSha1(File file) throws IOException {
+    static String gitBlobSha1(File file) throws IOException {
         final MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-1");
@@ -428,7 +428,7 @@ public final class RuntimeBundleInstaller {
             throw new IOException("SHA-1 is unavailable on this Android runtime.", e);
         }
         long size = file.length();
-        digest.update(("blob " + size + "\\0").getBytes(StandardCharsets.US_ASCII));
+        digest.update(("blob " + size + "\0").getBytes(StandardCharsets.US_ASCII));
         byte[] buffer = new byte[BUFFER_SIZE];
         try (InputStream in = new BufferedInputStream(new FileInputStream(file), BUFFER_SIZE)) {
             int read;
