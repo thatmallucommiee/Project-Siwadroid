@@ -19,7 +19,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+          command -v sdkmanager
+          yes | sdkmanager --licenses >/dev/null
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
