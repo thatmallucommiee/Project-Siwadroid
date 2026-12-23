@@ -684,7 +684,9 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
         cleanup(); return env->NewStringUTF(message.c_str());
     }
 
-    result = createCommandPool(device, queueFamily, &commandPool);
+    VkCommandPoolCreateInfo commandPoolCreate{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    commandPoolCreate.queueFamilyIndex = queueFamily;
+    result = vkCreateCommandPool(device, &commandPoolCreate, nullptr, &commandPool);
     if (result != VK_SUCCESS) {
         message = vkFailure("vkCreateCommandPool", result);
         cleanup(); return env->NewStringUTF(message.c_str());
