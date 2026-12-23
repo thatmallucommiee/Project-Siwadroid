@@ -183,7 +183,7 @@ def main() -> None:
         if (!desktop.isDirectory() && !desktop.mkdirs()) return;
         File shortcut = new File(desktop, "Assassin's Creed Origins.desktop");
         String gamePath = StringUtils.escapeDOSPath(
-                "D:\\Assassin's Creed Origins\\ACOrigins.exe");
+                "D:\\\\Assassin's Creed Origins\\\\ACOrigins.exe");
         String contents = "[Desktop Entry]\\n"
                 + "Name=Assassin's Creed Origins\\n"
                 + "Exec=wine " + gamePath + "\\n"
