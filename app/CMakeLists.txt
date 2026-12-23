@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(siwadroid_vulkan_probe LANGUAGES CXX)
+add_library(siwadroid_vulkan SHARED src/main/cpp/vulkan_probe.cpp)
+find_library(log-lib log)
+find_library(vulkan-lib vulkan)
+target_link_libraries(siwadroid_vulkan ${vulkan-lib} ${log-lib})
+target_compile_features(siwadroid_vulkan PRIVATE cxx_std_17)
