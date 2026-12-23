@@ -8,7 +8,7 @@
         android:allowBackup="false"
         android:hasCode="true"
         android:label="SiwaDroid Native"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
