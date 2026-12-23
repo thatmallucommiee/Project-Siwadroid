@@ -268,7 +268,22 @@ public final class OriginsActivity extends MainActivity {
         }
 
         File executable = gameDirectory != null ? new File(gameDirectory, "ACOrigins.exe") : null;
-        boolean gameReady = storageReady && executable != null && executable.isFile();
+        File[] gameArchives = gameDirectory != null
+                ? new File(gameDirectory).listFiles((directory, name) ->
+                        name.regionMatches(true, 0, "DataPC", 0, 6)
+                                && name.toLowerCase(java.util.Locale.ROOT).endsWith(".forge"))
+                : null;
+        boolean hasGameArchives = false;
+        if (gameArchives != null) {
+            for (File archive : gameArchives) {
+                if (archive.isFile() && archive.length() > 0) {
+                    hasGameArchives = true;
+                    break;
+                }
+            }
+        }
+        boolean executableFound = executable != null && executable.isFile();
+        boolean gameReady = storageReady && executableFound && hasGameArchives;
         if (folderPath != null) {
             folderPath.setText(gameDirectory == null || gameDirectory.isEmpty()
                     ? "No game folder selected" : gameDirectory);
@@ -277,12 +292,11 @@ public final class OriginsActivity extends MainActivity {
         if (!storageReady) {
             gameStatus.setText("Android requires All files access so the Windows runtime can read the game folder.");
         } else if (gameReady) {
-            boolean coreData = new File(gameDirectory, "DataPC.forge").isFile();
-            gameStatus.setText(coreData
-                    ? "ACOrigins.exe and the main game data were found."
-                    : "ACOrigins.exe found. Some game data files may be missing.");
+            gameStatus.setText("ACOrigins.exe and non-empty DataPC game archives were found.");
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString("game_directory", gameDirectory).apply();
+        } else if (executableFound) {
+            gameStatus.setText("ACOrigins.exe found, but DataPC*.forge game archives are missing or empty.");
         } else {
             gameStatus.setText("ACOrigins.exe not found. Select the game's installation folder.");
         }
