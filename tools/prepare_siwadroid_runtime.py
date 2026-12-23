@@ -162,7 +162,7 @@ def main() -> None:
                         PreferenceManager.getDefaultSharedPreferences(getContext())
                                 .edit().putBoolean("show_shortcuts_first", true).apply();
                         Toast.makeText(getContext(),
-                                "Origins profile ready. Place your licensed game folder in Download/Assassin's Creed Origins.",
+                                "Profile ready. Put the licensed game in Download/Assassin's Creed Origins and UbisoftConnectInstaller.exe in Download.",
                                 Toast.LENGTH_LONG).show();
                         ((MainActivity)getActivity()).showFragment(new ShortcutsFragment());
                     } else {
@@ -197,6 +197,14 @@ def main() -> None:
                 + "dxwrapper=dxvk\\n"
                 + "screenSize=960x540\\n";
         FileUtils.writeString(shortcut, contents);
+
+        File installerShortcut = new File(desktop, "Install Ubisoft Connect.desktop");
+        String installerPath = StringUtils.escapeDOSPath("D:\\\\UbisoftConnectInstaller.exe");
+        String installerContents = "[Desktop Entry]\\n"
+                + "Name=Install Ubisoft Connect\\n"
+                + "Exec=wine " + installerPath + "\\n"
+                + "Type=Application\\n";
+        FileUtils.writeString(installerShortcut, installerContents);
     }
 
 """
