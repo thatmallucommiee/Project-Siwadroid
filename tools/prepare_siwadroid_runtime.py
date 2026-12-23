@@ -98,14 +98,14 @@ def main() -> None:
     # These constants must follow the rebadged package id or Vortek/Gladio try to
     # connect to /data/data/com.winlator instead of SiwaDroid's app-private root.
     native_path_patches = {
-        "app/src/main/cpp/winlator/include/winlator.h": [
+        "src/main/cpp/winlator/include/winlator.h": [
             ('/data/data/com.winlator/cache', '/data/data/com.siwadroid/cache'),
         ],
-        "app/src/main/cpp/vortekrenderer/include/vortek.h": [
+        "src/main/cpp/vortekrenderer/include/vortek.h": [
             ('/data/data/com.winlator/files/rootfs/tmp/.vortek/V0',
              '/data/data/com.siwadroid/files/rootfs/tmp/.vortek/V0'),
         ],
-        "app/src/main/cpp/gladiorenderer/include/gladio.h": [
+        "src/main/cpp/gladiorenderer/include/gladio.h": [
             ('/data/data/com.winlator/files/rootfs/tmp/.X11-unix/X0',
              '/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0'),
         ],
