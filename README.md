@@ -2,7 +2,7 @@
 
 Experimental Android-native Windows compatibility and execution-layer research project. It is not a traditional full-system PC emulator.
 
-## Current application milestone (0.9.0-beta.1)
+## Current application milestone (0.9.0-beta.2)
 
 - Android dashboard with Home, Library, Controls, Settings, and Device pages.
 - Assassin's Creed Origins target profile, explicitly marked as not yet launchable.
@@ -20,6 +20,7 @@ Experimental Android-native Windows compatibility and execution-layer research p
 - Host profile: ABI, CPU cores, RAM, app memory class and thermal reporting.
 - Native rendering and Vulkan diagnostics are dispatched off the UI thread with lifecycle checks.
 - CI builds `arm64-v8a`, `armeabi-v7a`, and `x86_64` variants in one APK.
+- The Android APK includes native host libraries for `arm64-v8a`, `armeabi-v7a`, and `x86_64`; the current Box64/rootfs bootstrap is ARM64-only. Other host ABIs are not yet supported by the Windows runtime.
 
 ## Important beta limitation
 
