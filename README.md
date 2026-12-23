@@ -15,7 +15,7 @@ Experimental Android-native Windows compatibility and execution-layer research p
 - Local graphics target presets, resolution targets, and FPS-cap preferences. These are preferences only; they do not currently change a game renderer.
 - Native Vulkan diagnostics, device feature checks, and DXVK 3.x requirement precheck.
 - Shader-backed, depth-tested Vulkan 3D cube renderer validated on the reference phone.
-- Runtime component readiness screen that checks app-private paths for a Linux rootfs, PRoot, Box64, Wine and DXVK.
+- Pinned base-runtime installer for the Winlator Linux/glibc rootfs and Box64 0.4.4. It checks exact upstream sizes and Git blob hashes, extracts into a staging directory, validates the Linux shell and ARM64 Box64 ELF, then activates with rollback protection. Device execution remains unverified.
 - Host profile: ABI, CPU cores, RAM, app memory class and thermal reporting.
 - Native rendering and Vulkan diagnostics are dispatched off the UI thread with lifecycle checks.
 - CI builds `arm64-v8a`, `armeabi-v7a`, and `x86_64` variants in one APK.
@@ -29,13 +29,12 @@ The virtual controls and Android controller mapper currently report normalised i
 The graphics and frame-cap settings are saved target preferences and do not alter a game renderer until a compatible runtime is integrated.
 
 Not integrated:
-- App-managed Linux/glibc root filesystem and process supervisor.
-- Box64 x86-64 Linux userspace translation.
+- PRoot or another tested Linux process-supervision/namespace execution path.
 - Wine / Windows API compatibility.
 - A tested Android Bionic-to-guest graphics bridge.
 - DXVK, WineD3D or another Direct3D translation backend.
 - Guest XInput/DirectInput injection.
-- Game audio, cutscene, save integration, game launch and sustained-gameplay tuning.
+- Guest audio bridge, cutscene playback, save integration, game launch and sustained-gameplay tuning.
 
 ## Reference hardware
 
@@ -45,7 +44,7 @@ Redmi Note 14 Pro 5G (device identifier Xiaomi 24090RA29I, Mali-G615 MC2, Androi
 
 See [docs/RUNTIME_ARCHITECTURE.md](docs/RUNTIME_ARCHITECTURE.md) for the execution boundaries, Android Bionic versus glibc separation, graphics-backend plan, component-install contract and playable-beta acceptance criteria.
 
-The machine-readable component state is in [runtime/components.json](runtime/components.json).
+The machine-readable component state is in [runtime/components.json](runtime/components.json). Third-party runtime and build-library notices are in [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
 
 ## Build and validation
 
