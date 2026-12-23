@@ -3,7 +3,7 @@
   "product": {
     "id": "siwadroid-origins",
     "description": "Dedicated Android APK for Assassin's Creed Origins; no general Windows-app launcher or visible desktop in the target UX",
-    "status": "experimental_engine_shell_pending_dedicated_ui"
+    "status": "origins_launcher_source_integrated_ci_pending_device_acceptance"
   },
   "target_device": {
     "reference_model": "POCO X7 5G",
@@ -17,10 +17,10 @@
   "engine": {
     "source_repository": "https://github.com/brunodev85/winlator-app",
     "source_commit": "94a5a4ee02a775705d421fa45f05110baf4bcf0d",
-    "integration_note": "Pinned upstream compatibility engine is currently the execution base. The target product replaces its visible general-purpose app shell with a SiwaDroid-owned Origins-only UI.",
+    "integration_note": "SiwaDroid-owned Origins-only launcher. Launcher mode bypasses generic fragment/navigation setup while preserving the upstream RootFSInstaller; the launcher creates the Origins container and touch profile, validates game archives and starts the upstream X-server session directly.",
     "package_id": "com.siwadroid",
-    "version_name": "1.0.0-alpha.2",
-    "version_code": 12,
+    "version_name": "1.0.0-alpha.4",
+    "version_code": 14,
     "host_abi": "arm64-v8a",
     "device_validation": "pending",
     "game_playability": "not_verified"
@@ -29,7 +29,7 @@
     {
       "id": "linux-rootfs",
       "required": true,
-      "status": "bundled_first_run_install_device_unverified",
+      "status": "bundled_launcher_bootstrap_integrated_device_unverified",
       "install_path": "app-private rootfs",
       "health_check": "Complete first-run setup and run a glibc shell test."
     },
@@ -76,7 +76,7 @@
     {
       "id": "guest-input",
       "required": true,
-      "status": "bundled_upstream_path_device_unverified",
+      "status": "origins_touch_profile_generated_upstream_input_path_device_unverified",
       "health_check": "Verify touch and physical controller events reach Origins."
     }
   ],
@@ -88,7 +88,7 @@
     "box64_preset": "PERFORMANCE",
     "graphics_driver": "Vortek",
     "d3d11_wrapper": "DXVK 2.4.1",
-    "status": "profile_configured_device_launch_unverified",
+    "status": "launcher_profile_auto_create_source_integrated_device_launch_unverified",
     "content_policy": "User-provided game files only. No game binaries or DRM/authentication bypass are shipped."
   },
   "build": {
@@ -98,6 +98,11 @@
     "last_pre_cleanup_commit": "acd1e4326746d34ed320147140ea86a6b191693c",
     "last_pre_cleanup_artifact_id": 17658800201,
     "last_pre_cleanup_artifact_sha256": "4602091a996f04fd1ce6f4672ad385f72b1e83073c3f2b498bb17bc836e999c2",
-    "note": "Historical build #36 predates the path fix and repository cleanup. A new CI run is required before distributing an updated APK."
+    "note": "Alpha.3 remains the last successful artifact. Alpha.4 adds the dedicated launcher lifecycle, RootFS bootstrap handoff, auto-created Origins container, ControlsProfile generation and DataPC archive validation. Runtime and gameplay acceptance are still device-only gates.",
+    "latest_source_commit": "2c3d6329ae5ab0ba9765c22a1e92b3030bdd4820",
+    "latest_ci_run_id": 51338528976,
+    "latest_ci_run_status": "in_progress_at_last_check",
+    "previous_successful_alpha3_run_id": 51337498320,
+    "previous_successful_alpha3_artifact_id": 17661578016
   }
 }
