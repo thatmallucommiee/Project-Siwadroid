@@ -45,9 +45,9 @@ def main() -> None:
     build_gradle = app / "build.gradle"
     replace_once(build_gradle, "applicationId 'com.winlator'",
                  "applicationId 'com.siwadroid'", "application ID")
-    replace_once(build_gradle, "versionCode 34", "versionCode 13", "version code")
+    replace_once(build_gradle, "versionCode 34", "versionCode 14", "version code")
     replace_once(build_gradle, 'versionName "11.3"',
-                 'versionName "1.0.0-alpha.3"', "version name")
+                 'versionName "1.0.0-alpha.4"', "version name")
 
     gradle = build_gradle.read_text(encoding="utf-8")
     if "SIWADROID_KEYSTORE_PATH" not in gradle:
@@ -147,6 +147,25 @@ def main() -> None:
         file_utils_source = (file_utils_source[:return_at] + dirname_guard
                              + file_utils_source[return_at + len(dirname_return):])
         file_utils.write_text(file_utils_source, encoding="utf-8")
+
+    # Keep the upstream first-run rootfs installer, but bypass the generic
+    # fragment/navigation setup when the dedicated launcher is active. This
+    # prevents restored Shortcuts/Containers fragments from targeting a layout
+    # that OriginsActivity replaces.
+    main_activity = app / "src/main/java/com/winlator/MainActivity.java"
+    replace_once(
+        main_activity,
+        """        AppUtils.setActivityTheme(this);
+        super.onCreate(savedInstanceState);""",
+        """        boolean originsLauncherMode = getIntent().getBooleanExtra("siwadroid_origins_launcher", false);
+        AppUtils.setActivityTheme(this);
+        super.onCreate(originsLauncherMode ? null : savedInstanceState);
+        if (originsLauncherMode) {
+            RootFSInstaller.installIfNeeded(this);
+            return;
+        }""",
+        "launcher-only MainActivity lifecycle and rootfs bootstrap",
+    )
 
     xserver_activity = app / "src/main/java/com/winlator/XServerDisplayActivity.java"
     xserver_source = xserver_activity.read_text(encoding="utf-8")
@@ -490,7 +509,7 @@ def main() -> None:
     fragment.write_text(source, encoding="utf-8")
 
     print("Prepared SiwaDroid engine from pinned Winlator source.")
-    print("Package: com.siwadroid | Version: 1.0.0-alpha.2 | Origins-only launcher and touch profile")
+    print("Package: com.siwadroid | Version: 1.0.0-alpha.4 | Origins-only launcher, runtime bootstrap and touch profile")
 
 
 if __name__ == "__main__":
