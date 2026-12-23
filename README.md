@@ -1,21 +1,31 @@
 # SiwaDroid
 
-Experimental Android compatibility research project targeting x86-64 Windows game workloads on ARM64 Android devices.
+Experimental, multi-device Android compatibility research project targeting x86-64 Windows game workloads on Android.
 
-**Initial target device:** POCO X7 5G — MediaTek Dimensity 7300 Ultra, Mali-G615 MC2, 8 GB RAM.
+## Device support strategy
+
+SiwaDroid is not designed exclusively for the POCO X7 5G. The Android application targets Android 8.0 (API 26) and newer, and the native diagnostics library is built for these Android ABIs:
+
+- `arm64-v8a` — 64-bit ARM phones and tablets.
+- `armeabi-v7a` — 32-bit ARM devices.
+- `x86_64` — 64-bit x86 Android devices and emulators.
+
+Android selects the matching native library for the device. Devices without a supported ABI or Vulkan implementation must show a clear unsupported/unavailable status rather than crash.
+
+**Initial test device:** POCO X7 5G — MediaTek Dimensity 7300 Ultra, Mali-G615 MC2, 8 GB RAM. This is the first validation target, not the only intended target.
 
 ## Project status
 
-This repository currently contains the initial Android application scaffold and CI build configuration. It is not yet a working PC-game compatibility runtime, and it does not currently run Assassin's Creed Origins.
+This repository contains an Android application, native Vulkan capability diagnostics, and CI build configuration. It is not yet a working PC-game compatibility runtime, and it does not currently run Assassin's Creed Origins.
 
 ## Intended architecture
 
 - Android-native application and lifecycle management.
-- Hardware and Vulkan capability diagnostics on the Android system driver.
+- Runtime detection of Android version, CPU ABI, memory, Vulkan physical devices, driver and graphics capabilities.
 - Research into ARM64-hosted x86-64 CPU translation and Windows compatibility components.
 - Research into Direct3D-to-Vulkan graphics translation, subject to device-driver support and upstream compatibility.
 
-A compatibility layer is not a native port. Performance and compatibility are unknown and must be measured on the target device before making claims.
+A compatibility layer is not a native port. Performance and compatibility vary by device and must be measured on real hardware. Supporting an Android ABI does not guarantee that a specific PC game will run on that device.
 
 ## Legal and repository boundaries
 
@@ -25,14 +35,14 @@ SiwaDroid will not implement or distribute DRM circumvention or crack installati
 
 ## Build
 
-The GitHub Actions workflow builds the Android debug APK using a hosted Android SDK. Local builds require a compatible JDK, Gradle, and Android SDK.
+The GitHub Actions workflow builds the Android APK using a hosted Android SDK, NDK and CMake. The APK includes native libraries for the ABIs listed above.
 
 ## Roadmap
 
-1. Establish a reproducible Android APK build.
-2. Add Android-side Vulkan and device diagnostics.
+1. Establish a reproducible multi-ABI Android APK build.
+2. Validate Vulkan and device diagnostics across different manufacturers and GPU vendors.
 3. Evaluate CPU translation and Windows compatibility components.
 4. Evaluate graphics translation and input integration.
-5. Measure memory use, thermals, stability, and frame pacing on real hardware.
+5. Measure memory use, thermals, stability, and frame pacing on a range of real devices.
 
 Every milestone must be validated independently.
