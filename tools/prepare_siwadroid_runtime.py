@@ -108,8 +108,8 @@ def main() -> None:
     xserver_activity = app / "src/main/java/com/winlator/XServerDisplayActivity.java"
     replace_once(
         xserver_activity,
-        r'            cmdArgs = "/dir "+StringUtils.escapeDOSPath(execDir)+" \\"+filename+"\\"+execArgs;',
-        r'            cmdArgs = (!execDir.isEmpty() ? "/dir "+StringUtils.escapeDOSPath(execDir)+" " : "")+"\\"+filename+"\\"+execArgs;',
+        r'            cmdArgs = "/dir "+StringUtils.escapeDOSPath(execDir)+" \""+filename+"\""+execArgs;',
+        r'            cmdArgs = (!execDir.isEmpty() ? "/dir "+StringUtils.escapeDOSPath(execDir)+" " : "")+"\""+filename+"\""+execArgs;',
         "Wine command with no parent directory",
     )
 
