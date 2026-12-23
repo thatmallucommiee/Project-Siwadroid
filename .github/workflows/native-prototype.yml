@@ -1,0 +1,51 @@
+name: SiwaDroid Native Prototype
+
+on:
+  push:
+    branches: [native-android-port-architecture]
+  pull_request:
+    branches: [native-android-port-architecture]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-native-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Reject compatibility runtime dependencies in native target
+        shell: bash
+        run: |
+          if grep -RniE 'winlator|wine|box64|proton|(^|[^a-z])fex([^a-z]|$)|qemu|glibc.rootfs|ACOrigins\.exe' app native; then
+            echo "Forbidden compatibility runtime reference found in native target."
+            exit 1
+          fi
+      - name: Build ARM64 debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK payload
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -l "$APK" | tee apk-contents.txt
+          grep -q 'lib/arm64-v8a/libsiwadroid_native.so' apk-contents.txt
+          if grep -E 'lib/(armeabi-v7a|x86|x86_64)/|wine|box64|rootfs|\.exe$' apk-contents.txt; then
+            echo "Unexpected compatibility payload or ABI in APK."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SiwaDroid-Native-Prototype-arm64
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
