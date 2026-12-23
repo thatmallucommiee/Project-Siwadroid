@@ -7,6 +7,7 @@ Java package names intact (com.winlator) while changing the Android package ID.
 """
 from __future__ import annotations
 
+import base64
 import pathlib
 import re
 import sys
@@ -115,6 +116,28 @@ def main() -> None:
             raise RuntimeError(f"SiwaDroid launcher asset is missing: {source_asset}")
         target_asset.parent.mkdir(parents=True, exist_ok=True)
         target_asset.write_bytes(source_asset.read_bytes())
+
+    # Decode the exact repository-owned logo and install it as a bitmap resource.
+    # Android adaptive icons use this full artwork as their background; legacy
+    # launchers receive density and round-icon variants from the same source.
+    encoded_logo = project_root / "app/src/main/assets/siwadroid-launcher.webp.b64"
+    if not encoded_logo.is_file():
+        raise RuntimeError(f"Canonical SiwaDroid launcher artwork is missing: {encoded_logo}")
+    try:
+        logo_bytes = base64.b64decode(encoded_logo.read_text(encoding="ascii").strip(), validate=True)
+    except (ValueError, UnicodeError) as error:
+        raise RuntimeError("Canonical SiwaDroid launcher artwork is not valid Base64") from error
+    if len(logo_bytes) < 16 or logo_bytes[:4] != b"RIFF" or logo_bytes[8:12] != b"WEBP":
+        raise RuntimeError("Canonical SiwaDroid launcher artwork is not a valid WebP image")
+
+    bitmap_targets = [
+        app / "src/main/res/drawable-nodpi/siwadroid_launcher_art.webp",
+        app / "src/main/res/mipmap-xxxhdpi/ic_launcher.webp",
+        app / "src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp",
+    ]
+    for bitmap_target in bitmap_targets:
+        bitmap_target.parent.mkdir(parents=True, exist_ok=True)
+        bitmap_target.write_bytes(logo_bytes)
 
     replace_once(manifest, 'android:icon="@mipmap/ic_launcher"',
                  'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"',
