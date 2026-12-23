@@ -1,6 +1,8 @@
 #include <jni.h>
 #include <android/native_window_jni.h>
+#define VK_USE_PLATFORM_ANDROID_KHR
 #include <vulkan/vulkan.h>
+#include <vulkan/vulkan_android.h>
 #include <algorithm>
 #include <sstream>
 #include <string>
