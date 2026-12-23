@@ -24,6 +24,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AppCompatActivity;
+
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
 import com.winlator.box64.Box64Preset;
@@ -33,7 +35,7 @@ import com.winlator.widget.FrameRating;
 
 import java.io.File;
 
-public final class OriginsActivity extends MainActivity {
+public final class OriginsActivity extends AppCompatActivity {
     private static final int REQUEST_GAME_FOLDER = 7401;
     private static final int REQUEST_ALL_FILES = 7402;
     private static final int REQUEST_CONTROLS = 7403;
