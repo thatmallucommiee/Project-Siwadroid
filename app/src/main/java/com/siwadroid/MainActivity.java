@@ -139,7 +139,7 @@ public final class MainActivity extends Activity {
         root.removeAllViews();
         TextView title = text("SIWADROID", 27, 0xFFF5F6F8, true);
         root.addView(title);
-        TextView sub = text("ANDROID COMPATIBILITY LAB  /  BETA 0.8", 10, 0xFF79B8FF, true);
+        TextView sub = text("ANDROID COMPATIBILITY LAB  /  BETA 0.9", 10, 0xFF79B8FF, true);
         sub.setLetterSpacing(0.08f);
         root.addView(sub);
         LinearLayout nav = new LinearLayout(this);
