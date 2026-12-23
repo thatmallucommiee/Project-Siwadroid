@@ -139,6 +139,15 @@ def main() -> None:
         bitmap_target.parent.mkdir(parents=True, exist_ok=True)
         bitmap_target.write_bytes(logo_bytes)
 
+    # The pinned upstream engine already includes PNG launcher bitmaps with
+    # these same Android resource names. Remove them when installing the WebP
+    # versions, otherwise AAPT reports duplicate mipmap resources.
+    legacy_icon_dir = app / "src/main/res/mipmap-xxxhdpi"
+    for legacy_name in ("ic_launcher.png", "ic_launcher_round.png"):
+        legacy_bitmap = legacy_icon_dir / legacy_name
+        if legacy_bitmap.exists():
+            legacy_bitmap.unlink()
+
     replace_once(manifest, 'android:icon="@mipmap/ic_launcher"',
                  'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"',
                  "round launcher icon resource")
