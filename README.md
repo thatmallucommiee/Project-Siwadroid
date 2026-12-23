@@ -6,6 +6,7 @@ Experimental Android-native Windows compatibility and execution-layer research p
 
 - Multi-ABI Android APK: `arm64-v8a`, `armeabi-v7a`, and `x86_64`.
 - Native Vulkan physical-device and capability diagnostics.
+- DXVK 3.x requirement precheck that reads Vulkan API version, required extensions, and supported feature bits; a passing result is not a guarantee of DXVK or Android-driver compatibility.
 - Android Vulkan surface and swapchain renderer with a shader-backed, depth-tested, vertex-coloured 3D cube draw; explicit checks cover required extensions, surface formats/modes, queue support, and swapchain capabilities.
 - Host profile: ABI family, available CPU cores, total/available RAM, app memory class, and low-memory threshold.
 - Conservative runtime working-set policy based on live available RAM and total system RAM; this is a ceiling estimate, not a memory reservation.
