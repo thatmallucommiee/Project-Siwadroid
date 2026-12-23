@@ -15,6 +15,7 @@ Experimental Android-native Windows compatibility and execution-layer research p
 - Local graphics target presets, resolution targets, and FPS-cap preferences. These are preferences only; they do not currently change a game renderer.
 - Native Vulkan diagnostics, device feature checks, and DXVK 3.x requirement precheck.
 - Shader-backed, depth-tested Vulkan 3D cube renderer validated on the reference phone.
+- Runtime readiness report for the Linux/glibc rootfs, process supervisor, Box64, Wine and D3D11 backend. Detected files are not treated as proof of execution.
 - Pinned base-runtime installer for the Winlator Linux/glibc rootfs and Box64 0.4.4. It checks exact upstream sizes and Git blob hashes, extracts into a staging directory, validates the Linux shell and ARM64 Box64 ELF, then activates with rollback protection. Device execution remains unverified.
 - Host profile: ABI, CPU cores, RAM, app memory class and thermal reporting.
 - Native rendering and Vulkan diagnostics are dispatched off the UI thread with lifecycle checks.
@@ -48,6 +49,6 @@ The machine-readable component state is in [runtime/components.json](runtime/com
 
 ## Build and validation
 
-GitHub Actions runs JVM tests, compiles the Android app/native renderer, compiles and validates shaders, verifies the native library in each configured ABI, and uploads the signed APK. CI success proves compilation and packaging—not runtime execution, game compatibility or sustained performance.
+GitHub Actions runs JVM tests, compiles the Android app/native renderer, compiles and validates shaders, verifies both the Vulkan host library and Zstandard JNI library in each configured ABI, and uploads the signed APK. CI success proves compilation and packaging—not runtime execution, game compatibility or sustained performance.
 
 Only original code and properly licensed dependencies/assets belong in this repository. Do not commit commercial game files, cracks, DRM-bypass components or unlicensed third-party binaries.
