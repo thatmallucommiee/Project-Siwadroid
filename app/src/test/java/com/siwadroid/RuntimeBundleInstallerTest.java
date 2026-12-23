@@ -32,6 +32,36 @@ public class RuntimeBundleInstallerTest {
         assertEquals(0700, RuntimeBundleInstaller.safeTarMode(01700));
     }
 
+
+    @Test public void preservesHomeAndInstalledWineWhenRepairingBaseRootfs() throws Exception {
+        Path temp = Files.createTempDirectory("siwadroid-preserve");
+        Path current = temp.resolve("current");
+        Path staged = temp.resolve("staged");
+        Files.createDirectories(current.resolve("home/player/saves"));
+        Files.createDirectories(current.resolve("opt/installed-wine/wine/bin"));
+        Files.write(current.resolve("home/player/saves/slot1.dat"), new byte[] {1, 2, 3});
+        Files.write(current.resolve("opt/installed-wine/wine/bin/wine64"), new byte[] {4, 5, 6});
+        Files.createDirectories(staged);
+        RuntimeBundleInstaller.preserveExistingRuntimeData(current.toFile(), staged.toFile());
+        assertEquals(3, Files.size(staged.resolve("home/player/saves/slot1.dat")));
+        assertEquals(3, Files.size(staged.resolve("opt/installed-wine/wine/bin/wine64")));
+    }
+
+    @Test public void rejectsPreservedSymlinksThatEscapeTheOldRoot() throws Exception {
+        Path temp = Files.createTempDirectory("siwadroid-preserve-link");
+        Path current = temp.resolve("current");
+        Path staged = temp.resolve("staged");
+        Files.createDirectories(current.resolve("home/player"));
+        Files.createDirectories(staged);
+        Files.createSymbolicLink(current.resolve("home/player/escape"), Paths.get("../../../../etc/passwd"));
+        try {
+            RuntimeBundleInstaller.preserveExistingRuntimeData(current.toFile(), staged.toFile());
+            fail("Expected an out-of-root preserved symlink to be rejected");
+        } catch (IOException expected) {
+            // expected
+        }
+    }
+
     @Test public void normalArchivePathsStayUnderRoot() throws Exception {
         assertEquals(root.resolve("usr/bin/box64"),
                 RuntimeBundleInstaller.archiveEntryPath(root, "./usr/bin/box64"));
