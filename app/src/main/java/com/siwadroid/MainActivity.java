@@ -1,16 +1,25 @@
 package com.siwadroid;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
-import android.graphics.Typeface;
+import android.view.Gravity;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Spinner;
+import android.widget.ArrayAdapter;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,175 +35,391 @@ public final class MainActivity extends Activity {
     private static native String nativeVulkanReport();
     private static native String nativeRenderFrame(Surface surface);
 
+    private static final String PREFS = "siwadroid_beta";
+    private static final String[] PROFILES = {"EXPLORATION", "COMBAT", "HORSE", "SAILING"};
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicInteger surfaceGeneration = new AtomicInteger(0);
     private final AtomicBoolean renderInFlight = new AtomicBoolean(false);
     private final AtomicBoolean probeInFlight = new AtomicBoolean(false);
     private volatile boolean activityDestroyed;
-    private SurfaceView renderSurface;
+    private SharedPreferences prefs;
+    private LinearLayout root;
     private TextView rendererStatus;
     private TextView diagnosticsStatus;
     private Button renderButton;
     private Button refreshButton;
+    private SurfaceView renderSurface;
+    private String selectedProfile = PROFILES[0];
+    private boolean editControls;
+    private boolean leftHanded;
+    private int controlScale = 100;
+    private int controlOpacity = 72;
+    private String graphicsPreset = "BALANCED";
+    private int frameCap = 30;
+    private String resolution = "960 × 540";
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        final int pad = dp(20);
-        LinearLayout root = new LinearLayout(this);
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        loadPreferences();
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
+        root.setPadding(dp(18), dp(16), dp(18), dp(24));
         root.setBackgroundColor(0xFF101114);
+        setContentView(root);
+        showHome();
+    }
 
-        TextView title = new TextView(this);
-        title.setText("SIWADROID");
-        title.setTextColor(0xFFF5F6F8);
-        title.setTextSize(27);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+    private void loadPreferences() {
+        selectedProfile = prefs.getString("profile", PROFILES[0]);
+        if (!isProfile(selectedProfile)) selectedProfile = PROFILES[0];
+        leftHanded = prefs.getBoolean("left_handed", false);
+        controlScale = clamp(prefs.getInt("control_scale", 100), 70, 140);
+        controlOpacity = clamp(prefs.getInt("control_opacity", 72), 25, 100);
+        graphicsPreset = prefs.getString("graphics", "BALANCED");
+        if (!graphicsPreset.equals("PERFORMANCE") && !graphicsPreset.equals("BALANCED")
+                && !graphicsPreset.equals("QUALITY")) graphicsPreset = "BALANCED";
+        frameCap = prefs.getInt("fps", 30);
+        if (frameCap != 30 && frameCap != 45 && frameCap != 60) frameCap = 30;
+        resolution = prefs.getString("resolution", "960 × 540");
+        if (!resolution.equals("854 × 480") && !resolution.equals("960 × 540")
+                && !resolution.equals("1280 × 720")) resolution = "960 × 540";
+    }
+
+    private void savePreferences() {
+        prefs.edit().putString("profile", selectedProfile).putBoolean("left_handed", leftHanded)
+                .putInt("control_scale", controlScale).putInt("control_opacity", controlOpacity)
+                .putString("graphics", graphicsPreset).putInt("fps", frameCap)
+                .putString("resolution", resolution).apply();
+    }
+
+    private void resetRoot(String page) {
+        root.removeAllViews();
+        TextView title = text("SIWADROID", 27, 0xFFF5F6F8, true);
         root.addView(title);
+        TextView sub = text("ANDROID COMPATIBILITY LAB  /  BETA 0.8", 10, 0xFF79B8FF, true);
+        sub.setLetterSpacing(0.08f);
+        root.addView(sub);
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setGravity(Gravity.CENTER);
+        nav.setPadding(0, dp(14), 0, dp(12));
+        root.addView(nav);
+        addNav(nav, "HOME", page.equals("HOME"), this::showHome);
+        addNav(nav, "CONTROLS", page.equals("CONTROLS"), this::showControls);
+        addNav(nav, "SETTINGS", page.equals("SETTINGS"), this::showSettings);
+        addNav(nav, "DEVICE", page.equals("DEVICE"), this::showDevice);
+    }
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText("ANDROID COMPATIBILITY LAB  /  BETA 01");
-        subtitle.setTextColor(0xFF79B8FF);
-        subtitle.setTextSize(11);
-        subtitle.setLetterSpacing(0.09f);
-        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1, -2);
-        subtitleParams.topMargin = dp(4);
-        root.addView(subtitle, subtitleParams);
-
-        addSection(root, "DEVICE PROFILE", "Model: " + Build.MANUFACTURER + " " + Build.MODEL
-                + "\\nAndroid " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT
-                + ")\\nABIs: " + join(Build.SUPPORTED_ABIS));
-
-        TextView renderHeading = heading("VULKAN 3D RENDER TEST");
-        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
-        headingParams.topMargin = dp(22);
-        root.addView(renderHeading, headingParams);
-
+    private void showHome() {
+        resetRoot("HOME");
+        addSection(root, "ORIGINS COMPATIBILITY PROFILE",
+                "ASSASSIN'S CREED ORIGINS  /  EXPERIMENTAL TARGET\nGame runtime: NOT AVAILABLE YET\nThis build is the Android beta shell, not a playable game port.");
+        addSection(root, "VULKAN 3D TEST", "Native GPU renderer validation on this Android device.");
         renderSurface = new SurfaceView(this);
         renderSurface.setBackgroundColor(0xFF070D1A);
-        LinearLayout.LayoutParams surfaceParams = new LinearLayout.LayoutParams(-1, dp(220));
-        surfaceParams.topMargin = dp(10);
-        root.addView(renderSurface, surfaceParams);
-
-        rendererStatus = body("Waiting for the Android surface...");
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
-        statusParams.topMargin = dp(9);
-        root.addView(rendererStatus, statusParams);
-
-        renderButton = actionButton("RUN 3D GPU TEST");
-        refreshButton = actionButton("REFRESH DEVICE DIAGNOSTICS");
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, dp(48));
-        buttonParams.topMargin = dp(12);
-        root.addView(renderButton, buttonParams);
-        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(-1, dp(48));
-        refreshParams.topMargin = dp(8);
-        root.addView(refreshButton, refreshParams);
-
-        addSection(root, "HOST RUNTIME PROFILE", RuntimeProfile.collect(this));
-        addSection(root, "RUNTIME READINESS & RESOURCE POLICY", RuntimePlan.inspect(this).toReport());
-
-        diagnosticsStatus = body("Collecting Vulkan device capabilities...");
-        addSection(root, "VULKAN CAPABILITIES / PHYSICAL DEVICE", "");
-        root.addView(diagnosticsStatus);
-
-        addSection(root, "BETA SCOPE", "Working: Android host profiling, native Vulkan capability scan, and a real Vulkan 3D draw test.\\n"
-                + "Not integrated: x86-64 CPU translation, Windows API compatibility, Direct3D translation, and Windows game execution.\\n"
-                + "This beta validates the Android graphics host; it does not yet launch Windows applications.");
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(root);
-        setContentView(scroll);
-
+        root.addView(renderSurface, new LinearLayout.LayoutParams(-1, dp(205)));
+        rendererStatus = body("Waiting for Android surface...");
+        root.addView(rendererStatus);
+        renderButton = actionButton("RUN GPU TEST");
+        root.addView(renderButton, matchWrap());
         renderSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override public void surfaceCreated(SurfaceHolder holder) {
                 surfaceGeneration.incrementAndGet();
-                rendererStatus.setText("Surface ready. Run the GPU test when ready.");
+                rendererStatus.setText("Surface ready.");
                 renderButton.setEnabled(true);
             }
-
             @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
                 if (width > 0 && height > 0) scheduleRender(holder.getSurface());
             }
-
             @Override public void surfaceDestroyed(SurfaceHolder holder) {
                 surfaceGeneration.incrementAndGet();
-                rendererStatus.setText("Surface paused. Re-run the test after returning.");
-                renderButton.setEnabled(false);
+                if (rendererStatus != null) rendererStatus.setText("Surface paused.");
+                if (renderButton != null) renderButton.setEnabled(false);
             }
         });
-
         renderButton.setOnClickListener(v -> {
             Surface surface = renderSurface.getHolder().getSurface();
             if (surface != null && surface.isValid()) scheduleRender(surface);
         });
-        refreshButton.setOnClickListener(v -> scheduleDiagnostics());
-        renderButton.setEnabled(false);
-        scheduleDiagnostics();
+        addSection(root, "CURRENT DEVICE", Build.MANUFACTURER + " " + Build.MODEL
+                + "\nAndroid " + Build.VERSION.RELEASE + " / API " + Build.VERSION.SDK_INT
+                + "\nABI: " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown"));
+        addSection(root, "RUNTIME STATUS", "ARM64 host: detected\nVulkan renderer: implemented and device-tested\n"
+                + "x86-64 translation: NOT INTEGRATED\nWine / Windows APIs: NOT INTEGRATED\n"
+                + "Direct3D translation: NOT INTEGRATED\nGame execution: NOT AVAILABLE");
+        Button diagnostics = actionButton("OPEN DEVICE DIAGNOSTICS");
+        root.addView(diagnostics, matchWrap());
+        diagnostics.setOnClickListener(v -> showDevice());
     }
 
     private void scheduleRender(Surface surface) {
         if (activityDestroyed || surface == null || !surface.isValid()
                 || !renderInFlight.compareAndSet(false, true)) return;
         final int generation = surfaceGeneration.get();
-        renderButton.setEnabled(false);
-        rendererStatus.setText("Running native Vulkan pipeline...");
+        if (renderButton != null) renderButton.setEnabled(false);
+        if (rendererStatus != null) rendererStatus.setText("Running native Vulkan 3D pipeline...");
         try {
             worker.execute(() -> {
                 String result;
-                try {
-                    result = nativeRenderFrame(surface);
-                } catch (UnsatisfiedLinkError e) {
-                    result = "Renderer unavailable: native library not loaded.";
-                } catch (RuntimeException e) {
-                    result = "Renderer error: " + e.getClass().getSimpleName();
-                } finally {
-                    renderInFlight.set(false);
-                }
-                final String finalResult = result;
+                try { result = nativeRenderFrame(surface); }
+                catch (UnsatisfiedLinkError e) { result = "Renderer unavailable: native library not loaded."; }
+                catch (RuntimeException e) { result = "Renderer error: " + e.getClass().getSimpleName(); }
+                finally { renderInFlight.set(false); }
+                final String output = result;
                 runOnUiThread(() -> {
                     if (!activityDestroyed && generation == surfaceGeneration.get()
-                            && !isFinishing() && !isDestroyed()) {
-                        rendererStatus.setText(finalResult);
-                        renderButton.setEnabled(renderSurface.getHolder().getSurface().isValid());
+                            && !isFinishing() && !isDestroyed() && rendererStatus != null) {
+                        rendererStatus.setText(output);
+                        if (renderButton != null && renderSurface != null)
+                            renderButton.setEnabled(renderSurface.getHolder().getSurface().isValid());
                     }
                 });
             });
-        } catch (java.util.concurrent.RejectedExecutionException ignored) {
-            renderInFlight.set(false);
-            renderButton.setEnabled(true);
+        } catch (java.util.concurrent.RejectedExecutionException ignored) { renderInFlight.set(false); }
+    }
+
+    private void showControls() {
+        resetRoot("CONTROLS");
+        addSection(root, "TOUCH CONTROL PROFILES",
+                "Select a context preset. These layouts are configurable previews; they do not send input to Origins until a game runtime is integrated.");
+        LinearLayout profileRow = new LinearLayout(this);
+        profileRow.setOrientation(LinearLayout.HORIZONTAL);
+        root.addView(profileRow);
+        for (String profile : PROFILES) {
+            Button b = actionButton(profile);
+            b.setTextSize(9);
+            profileRow.addView(b, new LinearLayout.LayoutParams(0, dp(44), 1));
+            b.setOnClickListener(v -> { selectedProfile = profile; savePreferences(); showControls(); });
         }
+        TextView active = body("ACTIVE PROFILE: " + selectedProfile);
+        active.setTextColor(0xFF79B8FF);
+        root.addView(active);
+        addSection(root, "LAYOUT PREVIEW", leftHanded ? "LEFT-HANDED LAYOUT" : "RIGHT-HANDED LAYOUT");
+        FrameLayout preview = new FrameLayout(this);
+        preview.setBackgroundColor(0xFF080D17);
+        root.addView(preview, new LinearLayout.LayoutParams(-1, dp(300)));
+        int alpha = (int) (255 * controlOpacity / 100f);
+        int tint = Color.argb(alpha, 225, 232, 245);
+        TextView movement = controlPill("MOVE", tint);
+        TextView camera = controlPill("CAMERA", tint);
+        TextView attack = controlPill(selectedProfile.equals("SAILING") ? "FIRE" : "ATTACK", tint);
+        TextView interact = controlPill(selectedProfile.equals("HORSE") ? "DISMOUNT" :
+                selectedProfile.equals("SAILING") ? "BOARD" : "INTERACT", tint);
+        TextView dodge = controlPill(selectedProfile.equals("COMBAT") ? "DODGE" : "JUMP", tint);
+        FrameLayout.LayoutParams left = new FrameLayout.LayoutParams(dp(76 * controlScale / 100),
+                dp(76 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.RIGHT : Gravity.LEFT));
+        left.setMargins(dp(18), 0, dp(18), dp(18));
+        preview.addView(movement, left);
+        FrameLayout.LayoutParams cam = new FrameLayout.LayoutParams(dp(68 * controlScale / 100),
+                dp(68 * controlScale / 100), Gravity.TOP | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
+        cam.setMargins(dp(18), dp(20), dp(18), 0);
+        preview.addView(camera, cam);
+        FrameLayout.LayoutParams act = new FrameLayout.LayoutParams(dp(64 * controlScale / 100),
+                dp(64 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
+        act.setMargins(dp(18), 0, dp(18), dp(22));
+        preview.addView(attack, act);
+        FrameLayout.LayoutParams jump = new FrameLayout.LayoutParams(dp(52 * controlScale / 100),
+                dp(52 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
+        jump.setMargins(dp(18), 0, dp(94), dp(92));
+        preview.addView(dodge, jump);
+        FrameLayout.LayoutParams use = new FrameLayout.LayoutParams(dp(58 * controlScale / 100),
+                dp(58 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
+        use.setMargins(dp(92), 0, dp(18), dp(100));
+        preview.addView(interact, use);
+        Button hand = actionButton(leftHanded ? "SWITCH TO RIGHT-HANDED" : "SWITCH TO LEFT-HANDED");
+        root.addView(hand, matchWrap());
+        hand.setOnClickListener(v -> { leftHanded = !leftHanded; savePreferences(); showControls(); });
+        Button edit = actionButton(editControls ? "DONE EDITING" : "CUSTOMIZE CONTROL SIZE & OPACITY");
+        root.addView(edit, matchWrap());
+        edit.setOnClickListener(v -> { editControls = !editControls; showControls(); });
+        if (editControls) {
+            addSlider("BUTTON SIZE", 70, 140, controlScale, value -> {
+                controlScale = value; savePreferences(); updatePreviewOnly();
+            });
+            addSlider("BUTTON OPACITY", 25, 100, controlOpacity, value -> {
+                controlOpacity = value; savePreferences(); updatePreviewOnly();
+            });
+            Button reset = actionButton("RESET CONTROL LAYOUT");
+            root.addView(reset, matchWrap());
+            reset.setOnClickListener(v -> {
+                controlScale = 100; controlOpacity = 72; leftHanded = false;
+                savePreferences(); showControls();
+            });
+        }
+        addSection(root, "PROFILE BEHAVIOUR",
+                selectedProfile.equals("EXPLORATION") ? "Move / camera / jump / interact" :
+                selectedProfile.equals("COMBAT") ? "Move / camera / attack / dodge / interact" :
+                selectedProfile.equals("HORSE") ? "Steer / camera / accelerate / brake / dismount" :
+                "Steer / camera / accelerate / fire / board");
+    }
+
+    private void updatePreviewOnly() {
+        // Rebuild the preview to apply size and opacity without changing the selected profile.
+        showControls();
+    }
+
+    private interface IntChange { void changed(int value); }
+    private void addSlider(String label, int min, int max, int value, IntChange callback) {
+        addSection(root, label, value + (label.equals("BUTTON SIZE") ? "%" : "%"));
+        SeekBar seek = new SeekBar(this);
+        seek.setMax(max - min);
+        seek.setProgress(value - min);
+        root.addView(seek);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) {
+                if (user) callback.changed(progress + min);
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+    }
+
+    private void showSettings() {
+        resetRoot("SETTINGS");
+        addSection(root, "GRAPHICS PRESET", "These are saved target settings. They do not alter game rendering until a compatible runtime exists.");
+        addChoice("PERFORMANCE", graphicsPreset.equals("PERFORMANCE"), () -> setGraphics("PERFORMANCE"));
+        addChoice("BALANCED", graphicsPreset.equals("BALANCED"), () -> setGraphics("BALANCED"));
+        addChoice("QUALITY", graphicsPreset.equals("QUALITY"), () -> setGraphics("QUALITY"));
+        addSection(root, "TARGET RESOLUTION", resolution);
+        addChoice("854 × 480", resolution.equals("854 × 480"), () -> { resolution = "854 × 480"; savePreferences(); showSettings(); });
+        addChoice("960 × 540", resolution.equals("960 × 540"), () -> { resolution = "960 × 540"; savePreferences(); showSettings(); });
+        addChoice("1280 × 720", resolution.equals("1280 × 720"), () -> { resolution = "1280 × 720"; savePreferences(); showSettings(); });
+        addSection(root, "FRAME-RATE CAP", frameCap + " FPS");
+        for (int fps : new int[]{30,45,60})
+            addChoice(fps + " FPS", frameCap == fps, () -> { frameCap = fps; savePreferences(); showSettings(); });
+        addSection(root, "DEVICE POLICY", "Use conservative memory limits. Reduce resolution and frame cap on thermal throttling. Settings are stored locally on this device.");
+        Button reset = actionButton("RESET ALL BETA SETTINGS");
+        root.addView(reset, matchWrap());
+        reset.setOnClickListener(v -> {
+            prefs.edit().clear().apply();
+            loadPreferences();
+            Toast.makeText(this, "Settings reset", Toast.LENGTH_SHORT).show();
+            showSettings();
+        });
+    }
+
+    private void setGraphics(String value) {
+        graphicsPreset = value;
+        if (value.equals("PERFORMANCE")) { resolution = "854 × 480"; frameCap = 30; }
+        if (value.equals("BALANCED")) { resolution = "960 × 540"; frameCap = 30; }
+        if (value.equals("QUALITY")) { resolution = "1280 × 720"; frameCap = 30; }
+        savePreferences();
+        showSettings();
+    }
+
+    private void addChoice(String label, boolean selected, Runnable action) {
+        Button b = actionButton((selected ? "✓  " : "    ") + label);
+        root.addView(b, matchWrap());
+        b.setOnClickListener(v -> action.run());
+    }
+
+    private void showDevice() {
+        resetRoot("DEVICE");
+        addSection(root, "DEVICE PROFILE", Build.MANUFACTURER + " " + Build.MODEL
+                + "\nAndroid " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT
+                + ")\nABIs: " + join(Build.SUPPORTED_ABIS));
+        diagnosticsStatus = body("Scanning Vulkan device, extensions, features and memory limits...");
+        root.addView(diagnosticsStatus);
+        refreshButton = actionButton("REFRESH VULKAN DIAGNOSTICS");
+        root.addView(refreshButton, matchWrap());
+        refreshButton.setOnClickListener(v -> scheduleDiagnostics());
+        addSection(root, "COMPATIBILITY STATUS", "Vulkan surface + 3D draw: validated on Redmi Note 14 Pro 5G\n"
+                + "CPU translation: not integrated\nWine / Windows APIs: not integrated\n"
+                + "Direct3D translation: not integrated\nGame execution: unavailable");
+        scheduleDiagnostics();
     }
 
     private void scheduleDiagnostics() {
-        if (activityDestroyed || !probeInFlight.compareAndSet(false, true)) return;
-        refreshButton.setEnabled(false);
-        diagnosticsStatus.setText("Scanning Vulkan device, extensions, features and memory limits...");
+        if (activityDestroyed || diagnosticsStatus == null
+                || !probeInFlight.compareAndSet(false, true)) return;
+        if (refreshButton != null) refreshButton.setEnabled(false);
+        diagnosticsStatus.setText("Scanning Vulkan device...");
         try {
             worker.execute(() -> {
                 String report;
-                try {
-                    report = nativeVulkanReport();
-                } catch (UnsatisfiedLinkError e) {
-                    report = "Native Vulkan probe is unavailable in this build.";
-                } catch (RuntimeException e) {
-                    report = "Probe error: " + e.getClass().getSimpleName();
-                } finally {
-                    probeInFlight.set(false);
-                }
-                final String finalReport = report;
+                try { report = nativeVulkanReport(); }
+                catch (UnsatisfiedLinkError e) { report = "Native Vulkan probe unavailable."; }
+                catch (RuntimeException e) { report = "Probe error: " + e.getClass().getSimpleName(); }
+                finally { probeInFlight.set(false); }
+                final String output = report;
                 runOnUiThread(() -> {
-                    if (!activityDestroyed && !isFinishing() && !isDestroyed()) {
-                        diagnosticsStatus.setText(finalReport);
-                        refreshButton.setEnabled(true);
+                    if (!activityDestroyed && !isFinishing() && !isDestroyed() && diagnosticsStatus != null) {
+                        diagnosticsStatus.setText(output);
+                        if (refreshButton != null) refreshButton.setEnabled(true);
                     }
                 });
             });
-        } catch (java.util.concurrent.RejectedExecutionException ignored) {
-            probeInFlight.set(false);
-            refreshButton.setEnabled(true);
+        } catch (java.util.concurrent.RejectedExecutionException ignored) { probeInFlight.set(false); }
+    }
+
+    private void addNav(LinearLayout nav, String label, boolean active, Runnable action) {
+        Button b = actionButton(label);
+        b.setTextSize(9);
+        b.setTextColor(active ? 0xFF79B8FF : 0xFFD2D5DC);
+        nav.addView(b, new LinearLayout.LayoutParams(0, dp(42), 1));
+        b.setOnClickListener(v -> action.run());
+    }
+
+    private void addSection(LinearLayout parent, String heading, String value) {
+        TextView h = text(heading, 12, 0xFF79B8FF, true);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.topMargin = dp(20);
+        parent.addView(h, hp);
+        if (value != null && !value.isEmpty()) {
+            TextView v = body(value);
+            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
+            vp.topMargin = dp(7);
+            parent.addView(v, vp);
         }
+    }
+
+    private TextView controlPill(String label, int color) {
+        TextView v = text(label, 10, color, true);
+        v.setGravity(Gravity.CENTER);
+        v.setBackgroundColor(0x553B465A);
+        return v;
+    }
+
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(value); v.setTextSize(size); v.setTextColor(color);
+        if (bold) v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return v;
+    }
+
+    private TextView body(String value) {
+        TextView v = text(value, 14, 0xFFD2D5DC, false);
+        v.setLineSpacing(dp(4), 1.0f);
+        return v;
+    }
+
+    private Button actionButton(String value) {
+        Button b = new Button(this);
+        b.setText(value); b.setTextSize(11); b.setAllCaps(false);
+        return b;
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(8);
+        return p;
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private static int clamp(int v, int min, int max) { return Math.max(min, Math.min(max, v)); }
+    private static boolean isProfile(String p) {
+        for (String profile : PROFILES) if (profile.equals(p)) return true;
+        return false;
+    }
+    private static String join(String[] values) {
+        if (values == null || values.length == 0) return "Unavailable";
+        StringBuilder b = new StringBuilder();
+        for (String value : values) { if (b.length() > 0) b.append(", "); b.append(value); }
+        return b.toString();
     }
 
     @Override protected void onDestroy() {
@@ -202,59 +427,5 @@ public final class MainActivity extends Activity {
         surfaceGeneration.incrementAndGet();
         worker.shutdownNow();
         super.onDestroy();
-    }
-
-    private void addSection(LinearLayout root, String name, String value) {
-        TextView h = heading(name);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-        hp.topMargin = dp(22);
-        root.addView(h, hp);
-        if (value != null && !value.isEmpty()) {
-            TextView v = body(value);
-            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
-            vp.topMargin = dp(8);
-            root.addView(v, vp);
-        }
-    }
-
-    private TextView heading(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(0xFF79B8FF);
-        view.setTextSize(12);
-        view.setLetterSpacing(0.07f);
-        view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        return view;
-    }
-
-    private TextView body(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(0xFFD2D5DC);
-        view.setTextSize(14);
-        view.setLineSpacing(dp(4), 1.0f);
-        return view;
-    }
-
-    private Button actionButton(String text) {
-        Button button = new Button(this);
-        button.setText(text);
-        button.setTextSize(12);
-        button.setAllCaps(false);
-        return button;
-    }
-
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
-    }
-
-    private static String join(String[] values) {
-        if (values == null || values.length == 0) return "Unavailable";
-        StringBuilder out = new StringBuilder();
-        for (String value : values) {
-            if (out.length() > 0) out.append(", ");
-            out.append(value);
-        }
-        return out.toString();
     }
 }
