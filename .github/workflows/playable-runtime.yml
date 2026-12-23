@@ -1,0 +1,89 @@
+name: SiwaDroid Playable Runtime Build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-siwadroid-runtime:
+    name: Build SiwaDroid with Winlator/Vortek engine
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out SiwaDroid
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '15859902'
+          packages: 'platform-tools'
+
+      - name: Install pinned Android build tools
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
+
+      - name: Restore SiwaDroid signing key
+        env:
+          SIWADROID_KEYSTORE_BASE64: ${{ secrets.SIWADROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$SIWADROID_KEYSTORE_BASE64" || {
+            echo "::error::Missing SIWADROID_KEYSTORE_BASE64 repository secret"
+            exit 1
+          }
+          echo "$SIWADROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/siwadroid-release.jks"
+          echo "SIWADROID_KEYSTORE_PATH=$RUNNER_TEMP/siwadroid-release.jks" >> "$GITHUB_ENV"
+
+      - name: Fetch pinned upstream Windows compatibility engine
+        run: |
+          git clone --no-checkout https://github.com/brunodev85/winlator-app.git vendor/winlator-app
+          git -C vendor/winlator-app checkout 94a5a4ee02a775705d421fa45f05110baf4bcf0d
+          test "$(git -C vendor/winlator-app rev-parse HEAD)" = "94a5a4ee02a775705d421fa45f05110baf4bcf0d"
+
+      - name: Apply SiwaDroid identity and Origins profile
+        run: python3 tools/prepare_siwadroid_runtime.py vendor/winlator-app
+
+      - name: Build arm64 SiwaDroid APK
+        working-directory: vendor/winlator-app
+        env:
+          SIWADROID_KEYSTORE_PATH: ${{ env.SIWADROID_KEYSTORE_PATH }}
+          SIWADROID_KEYSTORE_PASSWORD: ${{ secrets.SIWADROID_KEYSTORE_PASSWORD }}
+          SIWADROID_KEY_ALIAS: ${{ secrets.SIWADROID_KEY_ALIAS }}
+          SIWADROID_KEY_PASSWORD: ${{ secrets.SIWADROID_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon clean assembleDebug
+
+      - name: Verify package identity and runtime components
+        working-directory: vendor/winlator-app
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          BADGING="$(aapt dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.siwadroid' versionCode='11'"
+          unzip -Z1 "$APK" | grep -Fxq "lib/arm64-v8a/libvortekrenderer.so"
+          unzip -Z1 "$APK" | grep -Fxq "lib/arm64-v8a/libvirglrenderer.so"
+          unzip -Z1 "$APK" | grep -Fxq "assets/rootfs.tzst"
+          unzip -Z1 "$APK" | grep -Fxq "assets/container_pattern.tzst"
+          unzip -Z1 "$APK" | grep -Fxq "assets/box64/box64-0.4.4.tzst"
+          unzip -Z1 "$APK" | grep -Fxq "assets/graphics_driver/vortek-3.0.tzst"
+          unzip -Z1 "$APK" | grep -Fxq "assets/dxwrapper/dxvk-2.4.1.tzst"
+          sha256sum "$APK"
+
+      - name: Upload SiwaDroid playable-runtime APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SiwaDroid-1.0.0-alpha.1-arm64-apk
+          path: vendor/winlator-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 90
