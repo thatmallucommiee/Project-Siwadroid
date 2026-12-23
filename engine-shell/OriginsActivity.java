@@ -85,6 +85,7 @@ public final class OriginsActivity extends MainActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        launching = false;
         applyImmersiveMode();
         activityActive = true;
         handler.removeCallbacks(refreshTask);
