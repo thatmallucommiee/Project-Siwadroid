@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "runtime_root": "files/siwadroid/runtime",
+  "target_device": {
+    "reference_model": "Redmi Note 14 Pro 5G",
+    "reported_device_id": "Xiaomi 24090RA29I",
+    "host_abi": "arm64-v8a",
+    "gpu": "Mali-G615 MC2",
+    "vulkan_api": "1.3.247"
+  },
+  "components": [
+    {
+      "id": "linux-rootfs",
+      "display_name": "Linux glibc userspace",
+      "status": "not_integrated",
+      "required": true,
+      "install_path": "rootfs",
+      "source_policy": "pinned upstream image or reproducible build",
+      "health_check": "execute /bin/sh and verify glibc loader"
+    },
+    {
+      "id": "box64",
+      "display_name": "Box64 x86-64 Linux userspace translator",
+      "status": "not_integrated",
+      "required": true,
+      "architecture": "arm64-v8a host / x86_64 guest",
+      "install_path": "rootfs/usr/bin/box64",
+      "upstream": "https://github.com/ptitSeb/box64",
+      "licence": "MIT",
+      "dependency": "linux-rootfs",
+      "health_check": "execute a known x86-64 Linux test binary"
+    },
+    {
+      "id": "wine",
+      "display_name": "Wine x86-64 Windows API compatibility",
+      "status": "not_integrated",
+      "required": true,
+      "architecture": "x86_64 guest",
+      "install_path": "rootfs/opt/wine",
+      "upstream": "https://gitlab.winehq.org/wine/wine",
+      "licence": "LGPL-2.1-or-later and component-specific notices",
+      "dependency": "box64",
+      "health_check": "run a Windows GUI and console test application"
+    },
+    {
+      "id": "graphics-bridge",
+      "display_name": "Android graphics driver bridge",
+      "status": "not_integrated",
+      "required": true,
+      "install_path": "rootfs/opt/siwadroid/graphics",
+      "source_policy": "must bridge Android Bionic and guest graphics safely",
+      "health_check": "create a Vulkan/OpenGL device from the Wine process"
+    },
+    {
+      "id": "d3d11-backend",
+      "display_name": "Direct3D 11 translation backend",
+      "status": "candidate_only",
+      "required": true,
+      "candidates": [
+        "DXVK versions whose requirements match the device",
+        "WineD3D if the OpenGL path is viable"
+      ],
+      "upstream": [
+        "https://github.com/doitsujin/dxvk",
+        "https://gitlab.winehq.org/wine/wine"
+      ],
+      "health_check": "run a D3D11 conformance/sample application on the device"
+    },
+    {
+      "id": "audio-bridge",
+      "display_name": "Guest audio bridge",
+      "status": "not_integrated",
+      "required": true,
+      "health_check": "play a test tone and measure latency/underruns"
+    },
+    {
+      "id": "guest-input",
+      "display_name": "Windows guest input adapter",
+      "status": "android_input_contract_only",
+      "required": true,
+      "health_check": "verify virtual controls and Android gamepad in a guest input test"
+    }
+  ],
+  "game": {
+    "id": "assassins-creed-origins",
+    "status": "not_launchable",
+    "executable": "ACOrigins.exe",
+    "content_policy": "user-provided licensed game files only"
+  }
+}
