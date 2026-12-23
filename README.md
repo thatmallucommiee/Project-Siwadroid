@@ -2,7 +2,7 @@
 
 Experimental Android-native Windows compatibility and execution-layer research project. It is not a traditional full-system PC emulator.
 
-## Current application milestone (0.6.0)
+## Current application milestone (0.7.0-beta.1)
 
 - Multi-ABI Android APK: `arm64-v8a`, `armeabi-v7a`, and `x86_64`.
 - Native Vulkan physical-device and capability diagnostics.
@@ -12,10 +12,11 @@ Experimental Android-native Windows compatibility and execution-layer research p
 - Conservative runtime working-set policy based on live available RAM and total system RAM; this is a ceiling estimate, not a memory reservation.
 - Thermal-state reporting on Android versions that expose the thermal API.
 - Render callback back-pressure to avoid queuing duplicate native Vulkan surface tests.
-- Vulkan rendering work is dispatched off the Android UI thread; stale surface results are discarded after lifecycle changes.
+- Vulkan rendering work and capability scans are dispatched off the Android UI thread; stale surface results are discarded after lifecycle changes.
+- Beta dashboard includes explicit controls to rerun the 3D GPU test and refresh Vulkan diagnostics.
 - Stable signing is retained through the existing CI secrets and keystore workflow.
 
-The current scene is a single-frame 3D pipeline validation: vertex/index buffers, vertex and fragment shaders, push constants, depth testing, and swapchain presentation. It is not yet textured, animated, or a game renderer, and it does not establish Direct3D or Windows-game compatibility.
+The current scene is a single-frame 3D pipeline validation: vertex/index buffers, vertex and fragment shaders, push constants, depth testing, and swapchain presentation. The beta dashboard can rerun this test on demand. The scene is not yet textured, animated, or a game renderer, and it does not establish Direct3D or Windows-game compatibility.
 
 ## Architecture and compatibility status
 
@@ -31,7 +32,7 @@ ABI support alone does not guarantee that a device can run a Windows game. Vulka
 
 ## Device support
 
-The app targets Android 8.0 (API 26) and newer, with native builds for the three ABIs above. The initial hardware validation device is POCO X7 5G (Dimensity 7300 Ultra, Mali-G615 MC2). Other devices require their own runtime tests; no blanket compatibility claim is made.
+The app targets Android 8.0 (API 26) and newer, with native builds for the three ABIs above. The initial hardware validation device is Redmi Note 14 Pro 5G (device identifier Xiaomi 24090RA29I, Mali-G615 MC2, Android 16). Other devices require their own runtime tests; no blanket compatibility claim is made.
 
 ## Build and validation
 
