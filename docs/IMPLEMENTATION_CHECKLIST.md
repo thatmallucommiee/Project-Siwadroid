@@ -12,7 +12,8 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [x] Game-folder picker and bounded discovery of a user-provided `ACOrigins.exe`.
 - [x] Touch movement/camera controls and contextual action layouts.
 - [x] Android USB/Bluetooth controller event mapping into the app input contract.
-- [ ] Deliver touch/controller events to a real Windows guest input API.
+- [x] Wire the upstream Android touch/gamepad controls into the X server / Windows guest input path.
+- [ ] Verify those controls in actual Origins gameplay on the reference phone.
 
 ## Base Linux and Box64 bootstrap
 
@@ -33,24 +34,26 @@ This checklist distinguishes source/CI work from device-level runtime validation
 
 ## Windows execution and device integration
 
-- [ ] Integrate and validate a Linux process supervisor / PRoot-compatible execution bridge.
-- [ ] Integrate Wine and run console plus GUI smoke tests.
-- [ ] Implement a tested Android Bionic-to-guest graphics bridge.
-- [ ] Select and integrate a Direct3D 11 backend that works on the target Mali device.
-- [ ] Validate a D3D11 sample/conformance test from the Wine process.
-- [ ] Implement guest audio output and measure latency/underruns.
-- [ ] Implement guest XInput/DirectInput-compatible input injection.
-- [ ] Verify input, audio, focus, suspend/resume and cleanup during a running guest process.
+- [x] Use the upstream Android process launcher and Box64 execution path; a separate PRoot layer is not part of this engine.
+- [x] Integrate the upstream Wine runtime and Windows API launch path.
+- [x] Integrate Vortek Vulkan and Gladio OpenGL guest-renderer bridges.
+- [x] Integrate the upstream DXVK 2.4.1 Direct3D 11 wrapper.
+- [x] Integrate upstream ALSA/PulseAudio audio plumbing.
+- [x] Integrate upstream touch/gamepad input controls.
+- [ ] Verify a guest Linux shell and Windows console/GUI smoke test on the phone.
+- [ ] Verify Vortek creates a Vulkan device on Mali-G615 and a D3D11 sample renders through DXVK.
+- [ ] Measure audio latency/underruns and verify guest input, focus, suspend/resume and cleanup during gameplay.
 
 ## Full compatibility-engine integration
 
 - [x] Pin upstream Winlator Android engine source to commit `94a5a4ee02a775705d421fa45f05110baf4bcf0d`.
 - [x] Add reproducible patch script for SiwaDroid package identity and signing.
 - [x] Configure Mali default graphics path to upstream Vortek + Gladio and DXVK wrapper.
-- [x] Generate first-run Origins container and a desktop shortcut targeting the user-provided game installation.
+- [x] Generate the first-run Origins container, Origins shortcut and official Ubisoft Connect installer shortcut.
+- [x] Repair Origins shortcuts and open the Shortcuts page when a matching profile already exists.
 - [x] Add an ARM64 CI workflow that clones, patches and builds the full engine.
-- [ ] Pass the full upstream engine build and required runtime-asset verification.
-- [ ] Install the full-engine APK on the Redmi Note 14 Pro 5G.
+- [x] Pass full engine build and runtime-asset verification in CI run #13.
+- [ ] Install the full-engine APK on the Redmi Note 14 Pro 5G and complete first-launch setup.
 - [ ] Verify rootfs first-run patching and Wine-prefix initialization.
 - [ ] Verify Box64 + Wine by running a Windows smoke-test application.
 - [ ] Verify Vortek creates an Android Vulkan device on Mali-G615.
@@ -74,8 +77,9 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [x] CI run #89 passed JVM tests, APK compilation, and native-library checks for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
 - [x] CI run #119 passed JVM tests, APK compilation, and checks for both `libsiwadroid_vulkan.so` and `libzstd-jni-1.5.6-10.so` in all three APK ABIs.
 - [x] Build app version `0.9.0-beta.2` with versionCode `10`.
+- [x] Build and sign the integrated ARM64 engine APK; CI run #13 passed package identity, native library, runtime asset, signing and ZIP alignment checks.
 - [ ] Install and smoke-test the latest APK on the reference Android device.
 
 ## Current status
 
-The project has an earlier Android prototype and a new reproducible integration path for the full upstream Winlator/Vortek engine. The engine APK is currently being built in CI; it is not yet a device-tested or playable Origins port. Keep the gameplay acceptance items open until the game itself has been launched and tested on the reference phone.
+The project has an earlier Android prototype and a reproducible, CI-verified ARM64 integration of the upstream Winlator/Vortek engine. The full engine APK is built and signed, and the Origins/Ubisoft Connect shortcuts are generated. It is not yet device-tested or a playable Origins port. Keep the gameplay acceptance items open until the game itself has been launched, authenticated and tested on the reference phone.
