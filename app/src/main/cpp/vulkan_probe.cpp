@@ -24,9 +24,15 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "SiwaDroid Diagnostics";
-    app.apiVersion = VK_API_VERSION_1_0;
+    uint32_t loaderVersion = VK_API_VERSION_1_0;
+    auto enumerateInstanceVersion = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(
+        vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceVersion"));
+    if (enumerateInstanceVersion) enumerateInstanceVersion(&loaderVersion);
+    const uint32_t requestedApi = loaderVersion >= VK_API_VERSION_1_1
+        ? VK_API_VERSION_1_1 : VK_API_VERSION_1_0;
+    app.apiVersion = requestedApi;
 
-    VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+    VkInstanceCreateInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ci.pApplicationInfo = &app;
     VkInstance instance = VK_NULL_HANDLE;
     VkResult result = vkCreateInstance(&ci, nullptr, &instance);
@@ -128,7 +134,9 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         out << "\nCore tessellationShader: " << yesNo(core.tessellationShader);
         out << "\nCore samplerAnisotropy: " << yesNo(core.samplerAnisotropy);
 
-        if (properties.apiVersion >= VK_API_VERSION_1_1) {
+        auto getFeatures2 = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2>(
+            vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceFeatures2"));
+        if (requestedApi >= VK_API_VERSION_1_1 && properties.apiVersion >= VK_API_VERSION_1_1 && getFeatures2) {
             VkPhysicalDeviceVulkan11Features f11{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
             VkPhysicalDeviceVulkan12Features f12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
             VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
@@ -136,7 +144,7 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
             f12.pNext = properties.apiVersion >= VK_API_VERSION_1_3 ? &f13 : nullptr;
             VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
             f2.pNext = &f11;
-            vkGetPhysicalDeviceFeatures2(device, &f2);
+            getFeatures2(device, &f2);
             out << "\nVulkan 1.1 multiview: " << yesNo(f11.multiview);
             out << "\nVulkan 1.1 protectedMemory: " << yesNo(f11.protectedMemory);
             if (properties.apiVersion >= VK_API_VERSION_1_2) {
