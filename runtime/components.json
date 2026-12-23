@@ -12,89 +12,89 @@
     {
       "id": "linux-rootfs",
       "display_name": "Linux glibc userspace",
-      "status": "installer_available_device_unverified",
+      "status": "upstream_full_engine_bundled_first_run_install_device_unverified",
       "required": true,
       "install_path": "rootfs",
-      "source_policy": "Winlator app rootfs asset pinned to base_installer.source_commit; exact byte size and Git blob SHA-1 verified before extraction",
-      "health_check": "Installer checks Linux shell presence; device execution and glibc loader smoke test are pending"
+      "source_policy": "Pinned Winlator app commit 94a5a4ee02a775705d421fa45f05110baf4bcf0d; bundled rootfs.tzst and rootfs_patches.tzst",
+      "health_check": "Allow upstream RootFSInstaller and first-run rootfs patching to complete; run glibc shell smoke test on device"
     },
     {
       "id": "box64",
       "display_name": "Box64 x86-64 Linux userspace translator",
-      "status": "installer_available_device_unverified",
+      "status": "upstream_full_engine_bundled_device_unverified",
       "required": true,
       "architecture": "arm64-v8a host / x86_64 guest",
       "install_path": "rootfs/usr/local/bin/box64",
       "upstream": "https://github.com/ptitSeb/box64",
       "licence": "MIT",
       "dependency": "linux-rootfs",
-      "health_check": "Installer validates ARM64 ELF header; execution of an x86-64 Linux test binary remains pending",
+      "health_check": "Run x86-64 Linux test binary through upstream GuestProgramLauncherComponent on device",
       "source_asset": "app/src/main/assets/box64/box64-0.4.4.tzst at base_installer.source_commit"
     },
     {
       "id": "process-supervisor",
       "display_name": "Linux guest process supervisor / PRoot",
-      "status": "not_integrated",
-      "required": true,
-      "install_path": "runtime/bin/proot or another validated execution bridge",
-      "health_check": "Run a glibc shell under the Android app UID and validate filesystem and signal handling"
+      "status": "upstream_android_process_api_no_separate_proot",
+      "required": false,
+      "install_path": "Android Process API + upstream GuestProgramLauncherComponent",
+      "health_check": "Verify child process lifecycle, signals and suspend/resume on device; PRoot is not used by selected engine"
     },
     {
       "id": "wine",
       "display_name": "Wine x86-64 Windows API compatibility",
-      "status": "not_integrated",
+      "status": "upstream_wine_10_10_bundled_device_unverified",
       "required": true,
       "architecture": "x86_64 guest",
-      "install_path": "rootfs/opt/installed-wine/<wine-version> (plus the upstream main-Wine path rootfs/opt/wine)",
-      "upstream": "https://gitlab.winehq.org/wine/wine",
+      "install_path": "rootfs/opt/wine and rootfs/opt/installed-wine",
+      "upstream": "https://github.com/brunodev85/winlator-app/tree/94a5a4ee02a775705d421fa45f05110baf4bcf0d",
       "licence": "LGPL-2.1-or-later and component-specific notices",
       "dependency": "box64",
-      "health_check": "find the selected Wine version, then run Windows GUI and console smoke tests through Box64"
+      "health_check": "Create Wine prefix and launch Windows console + GUI smoke apps through Box64"
     },
     {
       "id": "graphics-bridge",
       "display_name": "Android graphics driver bridge",
-      "status": "not_integrated",
+      "status": "vortek_3_0_bundled_device_unverified",
       "required": true,
-      "install_path": "rootfs/opt/siwadroid/graphics",
-      "source_policy": "must bridge Android Bionic and guest graphics safely",
-      "health_check": "create a Vulkan/OpenGL device from the Wine process"
+      "install_path": "APK lib/arm64-v8a/libvortekrenderer.so + Android Vulkan IPC",
+      "source_policy": "Pinned upstream Vortek renderer from Winlator Android engine",
+      "health_check": "Create a Vulkan device from the Wine guest on Mali-G615 and run a Vulkan/D3D sample"
     },
     {
       "id": "d3d11-backend",
       "display_name": "Direct3D 11 translation backend",
-      "status": "candidate_only",
+      "status": "dxvk_2_4_1_bundled_device_unverified",
       "required": true,
       "candidates": [
-        "DXVK versions whose requirements match the device",
-        "WineD3D if the OpenGL path is viable"
+        "DXVK 2.4.1"
       ],
       "upstream": [
         "https://github.com/doitsujin/dxvk",
         "https://gitlab.winehq.org/wine/wine"
       ],
-      "health_check": "run a D3D11 conformance/sample application on the device"
+      "health_check": "Run a D3D11 sample/conformance test from Wine on the reference device"
     },
     {
       "id": "audio-bridge",
       "display_name": "Guest audio bridge",
-      "status": "not_integrated",
+      "status": "upstream_alsa_pulseaudio_bundled_device_unverified",
       "required": true,
-      "health_check": "play a test tone and measure latency/underruns"
+      "health_check": "Play a game/test tone and measure latency/underruns through the upstream ALSA/PulseAudio adapters"
     },
     {
       "id": "guest-input",
       "display_name": "Windows guest input adapter",
-      "status": "android_input_contract_only",
+      "status": "upstream_android_touch_gamepad_path_bundled_device_unverified",
       "required": true,
-      "health_check": "verify virtual controls and Android gamepad in a guest input test"
+      "health_check": "Verify touch, Bluetooth/USB controller input and focus behavior during Origins gameplay"
     }
   ],
   "game": {
     "id": "assassins-creed-origins",
-    "status": "not_launchable",
+    "status": "launch_profile_prepared_not_device_verified",
     "executable": "ACOrigins.exe",
-    "content_policy": "user-provided licensed game files only"
+    "content_policy": "user-provided licensed game files only",
+    "launch_path": "Upstream Winlator Wine/Box64 runtime with Ubisoft Connect authentication; genuine game entitlement required"
   },
   "base_installer": {
     "status": "implemented_ci_verified_device_test_pending",
@@ -127,5 +127,27 @@
       "No guest audio bridge",
       "No guest input injection"
     ]
+  },
+  "full_engine": {
+    "status": "ci_verified_device_unverified",
+    "source_repository": "https://github.com/brunodev85/winlator-app",
+    "source_commit": "94a5a4ee02a775705d421fa45f05110baf4bcf0d",
+    "ci_workflow": ".github/workflows/playable-runtime.yml",
+    "last_successful_run": 13,
+    "last_successful_run_id": 51308588048,
+    "package_id": "com.siwadroid",
+    "version_name": "1.0.0-alpha.1",
+    "version_code": 11,
+    "host_abi": "arm64-v8a",
+    "origins_profile": "SiwaDroid - Assassin's Creed Origins",
+    "graphics_stack": [
+      "Vortek 3.0",
+      "Gladio 1.2",
+      "DXVK 2.4.1"
+    ],
+    "box64_version": "0.4.4",
+    "wine_version": "10.10",
+    "device_validation": "pending",
+    "game_playability": "not_verified"
   }
 }
