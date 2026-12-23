@@ -20,11 +20,11 @@ Asset extraction is not an engine port. Community research/tools indicate that O
 
 ## 3. Target architecture
 
-### Layer A — Android platform shell (Kotlin)
-- Application lifecycle, permissions, SAF game-data selection and storage grants.
+### Layer A — Android platform shell (Kotlin + GameActivity)
+- Use Android GameActivity as the native game entry point and lifecycle/input bridge; a separate Kotlin setup screen can handle SAF selection, permissions and diagnostics.
 - Landscape/immersive display, audio focus, thermal/memory signals and Android back handling.
 - Controller discovery, touch overlay and accessibility.
-- JNI boundary to the native engine.
+- GameActivity native glue as the primary lifecycle/input event channel; JNI for narrow setup, diagnostics and service calls.
 - Crash-safe save/config management and diagnostic export.
 - No Windows process, Wine prefix, Linux rootfs or emulation bootstrap.
 
@@ -128,8 +128,8 @@ The current engine-shell, upstream Winlator patcher and compatibility workflow a
 
 - Android Gradle Plugin + Kotlin for the app shell.
 - Android NDK + CMake + C++20 for the engine.
+- Android GameActivity/native_app_glue for native lifecycle/input events; JNI for narrow app/engine services.
 - Android NDK Vulkan headers/loader; runtime feature detection on device.
-- JNI for the app/engine boundary.
 - Unit tests for parsers, serializers, math, streaming and save data.
 - Host-side asset tools/tests for fast format iteration.
 - Instrumented Android tests for lifecycle, storage, controllers and audio.
