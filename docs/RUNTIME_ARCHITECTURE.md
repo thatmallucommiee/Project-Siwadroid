@@ -61,7 +61,7 @@ The app currently normalises touch and Android controller input through `GameInp
 - The virtual movement/camera sticks emit normalised axes.
 - Android gamepad keys, sticks and triggers are mapped.
 
-The bridge currently ends inside the Android app. A future runtime adapter must translate these events to a tested guest input mechanism (for example, XInput/DirectInput-compatible event injection). The current app does not inject input into a Windows process.
+The earlier prototype's bridge ended inside the Android app. The selected full engine build packages the upstream Android touch/gamepad overlay and X server input path; actual delivery to Origins still requires on-device gameplay validation.
 
 ## Game data
 
