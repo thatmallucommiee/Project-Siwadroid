@@ -6,7 +6,7 @@
 
 The APK should open directly into the Origins experience: game-install detection, launch, game-specific settings, touch/controller controls and performance information. It should not expose a generic desktop, a general-purpose app library, or installer shortcuts unrelated to the game.
 
-The Windows PC build still needs a compatibility runtime on Android. The current experimental engine uses an upstream Android compatibility stack with Box64, Wine, Vortek, Gladio, DXVK and audio/input components. Those are execution technologies behind the app; they are not the product interface. This is not a native Android recompilation of Origins.
+**Native-port requirement:** local ARM64 Android execution only. No Winlator, Wine, Box64, Proton, FEX, QEMU, Windows compatibility layer or remote streaming. The alpha.5 compatibility-engine build does not meet this requirement and is retained only as a legacy experiment.
 
 **Current status:** the repository now contains a SiwaDroid-owned Origins-only launcher. It bypasses upstream fragment restoration while retaining the pinned engine's first-run rootfs installer, creates the Origins container automatically, generates a dedicated touch profile, validates the executable and non-empty `DataPC*.forge` archives, and launches the game through the upstream X server activity. The reported fragment-container crash and the earlier basename path bug have source-level fixes. The ARM64 alpha.5 build is CI-verified and uploaded. Its source and package checks pass; phone runtime and game compatibility remain unverified. Neither runtime startup nor game playability has been proven on the phone.
 
@@ -37,7 +37,8 @@ Game ownership, activation and any required official authentication remain the u
 - `engine-shell/OriginsActivity.java` — dedicated launcher, first-run runtime bootstrap handoff, game-folder selection/validation, Origins profile creation, settings and direct launch.
 - `android-shell/` — reusable Android input, controller and game-folder discovery primitives retained from the earlier prototype. The shipped engine uses its own upstream guest-input path; these prototype classes are not the current input transport.
 - `runtime/components.json` — machine-readable runtime component inventory and validation state.
-- `docs/PRODUCT_PLAN.md` — product definition and implementation sequence.
+- `docs/PRODUCT_PLAN.md` — product definition and native-port implementation sequence.
+- `docs/NATIVE_ANDROID_PORT_ARCHITECTURE.md` — mandatory native-only architecture, subsystem boundaries, milestones and acceptance gates.
 - `docs/PLAYABLE_ENGINE.md` — current engine base, build details and test gates.
 - `docs/THIRD_PARTY_NOTICES.md` and `licenses/` — dependency notices and licence texts.
 
@@ -45,7 +46,7 @@ The old dashboard app, standalone Vulkan cube and incomplete parallel rootfs ins
 
 ## Build and validation
 
-Run the **SiwaDroid Origins APK Build** workflow. It checks out a pinned engine source revision, applies the repository-owned patch, builds an ARM64 APK, verifies package identity/signature/alignment and checks that the runtime components and SiwaDroid icon are packaged.
+The legacy **SiwaDroid Origins APK Build** workflow builds the compatibility prototype only; it is not a native-port build. The native project must have its own Android NDK/CMake/Vulkan workflow and dependency allowlist.
 
 A green workflow means compile/package checks passed. It does **not** prove that Android can start the runtime, that the Mali graphics path works, or that Origins reaches gameplay. Those are separate device acceptance gates in `docs/IMPLEMENTATION_CHECKLIST.md`.
 
