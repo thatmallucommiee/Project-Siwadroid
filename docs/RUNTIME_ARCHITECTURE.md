@@ -4,15 +4,14 @@
 
 SiwaDroid is an Android-native host and Windows-application compatibility project. It is not a full-system PC emulator and it is not a native Android recompilation of Assassin's Creed Origins.
 
-The current application contains:
+The earlier 0.9.0 prototype contains:
 - Android host profiling and Vulkan diagnostics.
 - A native Vulkan surface and 3D draw validation path.
-- Contextual touch-control layout UI, a virtual joystick view, and an Android gamepad input mapper.
+- Contextual touch-control layout UI, virtual joysticks and an Android gamepad input mapper.
 - SAF-based game-folder discovery.
-- Runtime component presence checks.
-- A pinned, checksum-verified ARM64 bootstrap installer for a Linux/glibc rootfs and Box64 0.4.4, with staged activation and rollback.
+- A pinned, checksum-verified ARM64 rootfs/Box64 bootstrap installer.
 
-It does **not** currently contain a working x86-64 Windows execution runtime.
+The repository now also contains a reproducible patcher and CI workflow that build the full pinned Winlator Android compatibility engine as a SiwaDroid app. The actual engine APK is still pending a clean build and device validation; see [PLAYABLE_ENGINE.md](PLAYABLE_ENGINE.md).
 
 ## Base runtime bootstrap milestone
 
@@ -24,39 +23,35 @@ The Library page now offers an explicit, user-triggered base-runtime install/rep
 
 The installer is ARM64-only, requires HTTPS, checks exact sizes and Git object hashes before extraction, limits archive size and entry count, blocks lexical path traversal and out-of-root symlink targets, strips special permission bits, validates a Linux shell and a 64-bit little-endian ARM64 Box64 ELF, stages the install privately, and activates it with a backup/rollback path. Its JVM tests and APK build pass in GitHub Actions. This is a code/CI result, not a successful extraction or process-execution test on a phone.
 
-This base bundle does **not** install PRoot/process supervision, Wine, a Bionic-to-glibc graphics bridge, a Direct3D backend, a guest audio bridge, or guest input injection. The game remains non-launchable until those stages have been implemented and tested.
+This earlier bootstrap bundle does **not** create a runnable Windows guest. The complete engine integration now uses the upstream Android process launcher and Box64/Wine components; it does not require a separate PRoot layer. The game remains unverified until the full engine build and device/game acceptance tests pass.
 
 ## Execution layers and boundaries
 
-The target execution pipeline is:
+The integrated engine pipeline is:
 
-1. Android app and Android Bionic host.
-2. App-private Linux userspace/root filesystem, including a compatible glibc environment.
-3. ARM64-hosted x86-64 Linux userspace translation (Box64).
-4. x86-64 Wine runtime and Windows API compatibility.
-5. Game process and its dependencies.
-6. A supported graphics path for Direct3D 11, plus Android audio and input bridges.
+1. Android application host and its Bionic process environment.
+2. App-private Linux/glibc root filesystem containing the game-side runtime and Wine.
+3. The ARM64 Box64 executable, launched and supervised as an Android child process, translates x86-64 Linux userspace instructions.
+4. Wine provides the Windows API layer for the x86-64 game process.
+5. The upstream X server, Vortek Vulkan IPC bridge, Gladio OpenGL renderer and Android-backed audio/input components connect the guest session to Android.
+6. DXVK translates Direct3D 11 calls to Vulkan where the selected game and device support it.
 
-Box64 translates x86-64 Linux userspace programs to the host architecture. It is not, by itself, a Windows loader. Wine provides Windows API compatibility within the Linux userspace. Do not try to launch a Windows executable by calling Box64 directly without the Wine/runtime setup.
+Box64 translates x86-64 Linux userspace programs; it is not a Windows loader on its own. Wine must be invoked through the Box64/runtime launch path. The Winlator engine uses Android's process API and its app-private rootfs; a separate PRoot dependency is not part of this chosen execution path.
 
 ### Android Bionic versus Linux glibc
 
-The Android app and Android vendor libraries use Android's Bionic environment. A conventional glibc rootfs is a separate userspace. A Box64/Wine process inside that rootfs cannot be assumed to load Android's Bionic Vulkan driver as if it were an ordinary glibc library.
-
-A graphics bridge or a purpose-built integration layer is required. The currently working Vulkan renderer is compiled as an Android native library and validates Android surface presentation; it is not that bridge and is not callable as a Wine Vulkan ICD.
-
-Any Vulkan, OpenGL or native-window bridge must be designed and tested explicitly. Never copy Android system driver libraries into the Linux rootfs and assume they will load.
+The Android host and vendor Vulkan driver use Bionic, while the game-side Linux libraries use glibc. They cannot be mixed by copying Android driver libraries into the rootfs. The selected upstream solution is Vortek: the Android native Vortek renderer exposes a Unix-socket IPC path to the X server and mediates Vulkan work against the Android driver. This is a real graphics bridge, unlike the old diagnostic cube renderer. It still needs a Vulkan-device creation and D3D11 sample test on the actual Mali phone.
 
 ## Graphics backend strategy
 
 The Redmi Note 14 Pro 5G reports Mali-G615 MC2 and Vulkan 1.3.247. The device does not satisfy the current SiwaDroid DXVK 3.x precheck.
 
-Backend candidates to evaluate independently:
-- DXVK versions with requirements compatible with the device's advertised Vulkan feature set.
-- WineD3D as an OpenGL-based fallback, provided a usable OpenGL driver path is available.
-- Other translation/bridge options only after their Android and Mali requirements are verified.
+Selected upstream path for the ARM64 runtime build:
+- Vortek 3.0 for Android Vulkan IPC.
+- DXVK 2.4.1 as the upstream Vulkan 1.3 Direct3D 11 wrapper.
+- Gladio 1.2 as the upstream OpenGL renderer/fallback.
 
-No backend is currently integrated into the game-launch path. A listed candidate is not a compatibility claim. All backend binaries and source must be pinned, verified, and accompanied by their licences/notices before redistribution.
+The pinned upstream engine build packages these components. Packaging is not a device-compatibility claim; the Vulkan bridge and D3D11 path still require on-device tests. All source and payloads remain subject to the notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Input contract
 
