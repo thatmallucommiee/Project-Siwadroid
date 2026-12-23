@@ -138,8 +138,12 @@ public final class RuntimeBundleInstaller {
                 throw new IOException("Could not preserve the previous runtime before activation.");
             }
             if (!stagingDir.renameTo(rootfsDir)) {
-                if (backupDir.exists()) backupDir.renameTo(rootfsDir);
-                throw new IOException("Could not activate the staged runtime.");
+                boolean restored = !backupDir.exists() || backupDir.renameTo(rootfsDir);
+                if (!restored) {
+                    throw new IOException("Could not activate the staged runtime or restore the previous runtime. "
+                            + "The previous runtime remains at " + backupDir.getAbsolutePath());
+                }
+                throw new IOException("Could not activate the staged runtime. The previous runtime was restored.");
             }
             deleteRecursively(backupDir);
             deleteRecursively(downloadsDir);
@@ -156,10 +160,17 @@ public final class RuntimeBundleInstaller {
                     rootfsDir.exists() ? rootfsDir : null);
         } catch (Exception e) {
             deleteRecursively(stagingDir);
+            String recovery;
+            if (rootfsDir.isDirectory()) {
+                recovery = " The active runtime directory is still present.";
+            } else if (backupDir.isDirectory()) {
+                recovery = " The previous runtime remains recoverable at " + backupDir.getAbsolutePath() + ".";
+            } else {
+                recovery = " No previous runtime directory is available.";
+            }
             return new InstallResult(false,
-                    "Base runtime installation failed: " + safeMessage(e)
-                            + ". The previous runtime was preserved.",
-                    rootfsDir.exists() ? rootfsDir : null);
+                    "Base runtime installation failed: " + safeMessage(e) + recovery,
+                    rootfsDir.isDirectory() ? rootfsDir : (backupDir.isDirectory() ? backupDir : null));
         }
     }
 
