@@ -408,7 +408,6 @@ public final class MainActivity extends Activity {
                     Object tag = view.getTag();
                     if (!(tag instanceof float[])) return false;
                     float[] start = (float[]) tag;
-                    float density = getResources().getDisplayMetrics().density;
                     int x = clamp((int) (start[2] + (event.getRawX() - start[0])), 0,
                             Math.max(0, parent.getWidth() - view.getWidth()));
                     int y = clamp((int) (start[3] + (event.getRawY() - start[1])), 0,
@@ -492,8 +491,8 @@ public final class MainActivity extends Activity {
                 GameLibraryStore.ScanResult result = GameLibraryStore.scan(this, tree);
                 runOnUiThread(() -> {
                     if (activityDestroyed || libraryStatus != target) return;
-                    target.setText(result.message + "\\nFiles inspected: " + result.filesVisited
-                            + (result.relativePath == null ? "" : "\\nExecutable: " + result.relativePath));
+                    target.setText(result.message + "\nFiles inspected: " + result.filesVisited
+                            + (result.relativePath == null ? "" : "\nExecutable: " + result.relativePath));
                     if (result.found) prefs.edit().putString("game_executable_uri", result.executableUri).apply();
                     else prefs.edit().remove("game_executable_uri").apply();
                 });
