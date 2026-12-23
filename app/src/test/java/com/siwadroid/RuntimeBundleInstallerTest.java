@@ -18,7 +18,7 @@ public class RuntimeBundleInstallerTest {
     @Test public void computesGitBlobSha1WithNulSeparatedObjectHeader() throws Exception {
         File file = File.createTempFile("siwadroid-git-blob", ".txt");
         try {
-            Files.write(file.toPath(), "test\\n".getBytes(StandardCharsets.UTF_8));
+            Files.write(file.toPath(), "test\n".getBytes(StandardCharsets.UTF_8));
             assertEquals("9daeafb9864cf43055ae93beb0afd6c7d144bfa4",
                     RuntimeBundleInstaller.gitBlobSha1(file));
         } finally {
