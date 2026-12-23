@@ -134,6 +134,7 @@ static VkResult createDepthResources(VkPhysicalDevice physical, VkDevice device,
                         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &memoryType, &memoryFlags)) {
         return VK_ERROR_MEMORY_MAP_FAILED;
     }
+    (void)memoryFlags;
     VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     allocation.allocationSize = requirements.size;
     allocation.memoryTypeIndex = memoryType;
@@ -661,6 +662,7 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     pipelineCreate.layout = pipelineLayout;
     pipelineCreate.renderPass = renderPass;
     pipelineCreate.subpass = 0;
+    pipelineCreate.basePipelineIndex = -1;
     result = vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &pipelineCreate, nullptr, &pipeline);
     if (result != VK_SUCCESS) {
         message = vkFailure("vkCreateGraphicsPipelines", result);
