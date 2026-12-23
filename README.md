@@ -15,6 +15,8 @@ No native Origins port or playable native build exists yet.
 ## Architecture and roadmap
 
 - `docs/NATIVE_ANDROID_PORT_ARCHITECTURE.md` — native-only architecture and subsystem boundaries.
+- `docs/NATIVE_PORT_ROADMAP.md` — phase-by-phase execution plan, exit gates and initial task backlog.
+- `docs/decisions/ADR-0001-native-only-port.md` — accepted native-only architecture decision.
 - `docs/NATIVE_PORT_ROADMAP.md` — phased plan, exit gates and first execution backlog.
 - `docs/IMPLEMENTATION_CHECKLIST.md` — evidence-based implementation status.
 - `native/README.md` — exact scope of the initial native engine scaffold.
