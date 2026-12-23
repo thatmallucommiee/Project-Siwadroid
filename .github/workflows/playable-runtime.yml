@@ -116,6 +116,11 @@ jobs:
           require_entry "assets/box64/box64-0.4.4.tzst"
           require_entry "assets/graphics_driver/vortek-3.0.tzst"
           require_entry "assets/dxwrapper/dxvk-2.4.1.tzst"
+          require_entry "res/drawable/ic_launcher_foreground.xml"
+          require_entry "res/mipmap-anydpi-v26/ic_launcher.xml"
+          require_entry "res/mipmap-anydpi-v26/ic_launcher_round.xml"
+          "$AAPT" dump resources "$APK" | grep -F "siwadroid_icon_background" >/dev/null
+          echo "Verified SiwaDroid adaptive launcher icon resources."
           sha256sum "$APK"
 
       - name: Upload SiwaDroid playable-runtime APK
