@@ -50,6 +50,21 @@ The initial profile is only a launch configuration. It does not prove that game 
 
 A successful workflow is a source integration and packaging result only. It does not execute the runtime on the target phone.
 
+## Latest CI build evidence
+
+Full-engine workflow run #34 passed on commit `9e70b163c965fbcd24c1f217342b502a7ca156b5` on 2026-12-23:
+
+- Artifact: `SiwaDroid-1.0.0-alpha.1-arm64-apk` (artifact ID `17656098446`).
+- Artifact ZIP size: 156,956,719 bytes.
+- Artifact ZIP SHA-256: `3be8d808d24b7d0521c6becc54ef81c97e4b5b6aa3cdd611ad800668250f9d17`.
+- Embedded APK size: 157,890,523 bytes.
+- Embedded APK SHA-256: `8e89d998dff638fc25686b7a82a492cd9dc35b7cc31acc5bb30939024bbf63ff`.
+- Verification: package `com.siwadroid`, version `1.0.0-alpha.1`, v2 APK signature, ZIP alignment, ARM64 renderer libraries, rootfs/Box64/Vortek/DXVK assets, Java Vortek/X11 socket paths and SiwaDroid adaptive launcher resources all passed.
+
+This is build/package verification only. It is not device execution or evidence of game playability.
+
+Target test hardware is POCO X7 5G (Dimensity 7300-Ultra, Mali-G615 MC2, 8 GB RAM, Android 16). Guest Vulkan, DXVK and Origins remain unverified on it.
+
 ## Playable acceptance criteria
 
 Do not mark the game playable until all of these have passed on the reference device with a user-owned installation:

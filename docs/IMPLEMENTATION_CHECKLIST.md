@@ -50,10 +50,11 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [x] Add reproducible patch script for SiwaDroid package identity and signing.
 - [x] Configure Mali default graphics path to upstream Vortek + Gladio and DXVK wrapper.
 - [x] Generate the first-run Origins container, Origins shortcut and official Ubisoft Connect installer shortcut.
+- [x] Limit automatic navigation to the new Origins shortcut page to first-time profile setup; preserve later user navigation.
 - [x] Repair Origins shortcuts and open the Shortcuts page when a matching profile already exists.
 - [x] Add an ARM64 CI workflow that clones, patches and builds the full engine.
-- [x] Pass full engine build and runtime-asset verification in CI run #13.
-- [ ] Install the full-engine APK on the Redmi Note 14 Pro 5G and complete first-launch setup.
+- [x] Pass full engine build and runtime-asset verification in CI run #34 (commit `9e70b163`): package ID, v2 signature, ZIP alignment, ARM64 native libraries, Java IPC socket paths, Box64/rootfs/DXVK assets and adaptive launcher branding.
+- [ ] Install the full-engine APK on the POCO X7 5G and complete first-launch setup.
 - [ ] Verify rootfs first-run patching and Wine-prefix initialization.
 - [ ] Verify Box64 + Wine by running a Windows smoke-test application.
 - [ ] Verify Vortek creates an Android Vulkan device on Mali-G615.
@@ -77,9 +78,9 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [x] CI run #89 passed JVM tests, APK compilation, and native-library checks for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
 - [x] CI run #119 passed JVM tests, APK compilation, and checks for both `libsiwadroid_vulkan.so` and `libzstd-jni-1.5.6-10.so` in all three APK ABIs.
 - [x] Build app version `0.9.0-beta.2` with versionCode `10`.
-- [x] Build and sign the integrated ARM64 engine APK; CI run #13 passed package identity, native library, runtime asset, signing and ZIP alignment checks.
+- [x] Build and sign the integrated ARM64 engine APK; CI run #34 passed package identity, v2 signing, native library, runtime asset, socket-path and ZIP-alignment checks. Artifact ID `17656098446`; ZIP SHA-256 `3be8d808d24b7d0521c6becc54ef81c97e4b5b6aa3cdd611ad800668250f9d17`.
 - [ ] Install and smoke-test the latest APK on the reference Android device.
 
 ## Current status
 
-The project has an earlier Android prototype and a reproducible, CI-verified ARM64 integration of the upstream Winlator/Vortek engine. The full engine APK is built and signed, and the Origins/Ubisoft Connect shortcuts are generated. It is not yet device-tested or a playable Origins port. Keep the gameplay acceptance items open until the game itself has been launched, authenticated and tested on the reference phone.
+The project has an earlier Android prototype and a reproducible, CI-verified ARM64 integration of the pinned upstream Winlator/Vortek engine. Latest full-engine build #34 passed compilation, signature, alignment and packaging checks; its artifact has been downloaded and integrity-checked. The Origins and Ubisoft Connect shortcuts are generated, and the first-run navigation fix is included. The engine is not yet tested on the POCO X7 5G and is not a playable Origins port. Keep every device/game acceptance item open until runtime setup, guest graphics and the game itself have been executed and tested on the phone.

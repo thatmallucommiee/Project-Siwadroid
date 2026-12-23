@@ -26,13 +26,13 @@ Android-native Windows compatibility and execution-layer project. It is not a tr
 
 The repository now includes a reproducible build path for the full Android runtime engine from Winlator source, pinned to commit `94a5a4ee02a775705d421fa45f05110baf4bcf0d`. The patcher brands the app as SiwaDroid and creates a low-resolution Assassin's Creed Origins profile. On Mali devices the upstream GPU policy selects Vortek for Vulkan, Gladio for OpenGL and DXVK 2.4.1 for the Direct3D 11 path. The game shortcut expects a user-owned installation at `Download/Assassin's Creed Origins/ACOrigins.exe`.
 
-The runtime workflow `.github/workflows/playable-runtime.yml` builds an ARM64 APK from the pinned source and verifies package identity, signature, ZIP alignment, native renderers and required runtime assets. CI run #13 passed, including the Origins profile, Ubisoft Connect installer shortcut and repair path. This is a complete engine integration build, not proof that Origins has launched on the phone.
+The runtime workflow `.github/workflows/playable-runtime.yml` builds an ARM64 APK from the pinned source and verifies package identity, signature, ZIP alignment, native renderers, Java-side Vortek/X11 socket paths, runtime assets and SiwaDroid launcher resources. Full engine build [#34](https://github.com/thatmallucommiee/Project-Siwadroid/actions/runs/51320320944) passed on commit `9e70b163`. The uploaded artifact is 156,956,719 bytes (SHA-256 `3be8d808d24b7d0521c6becc54ef81c97e4b5b6aa3cdd611ad800668250f9d17`). This proves compile, signature and packaging only; Origins has not been tested on the phone.
 
 See [docs/PLAYABLE_ENGINE.md](docs/PLAYABLE_ENGINE.md) for the architecture, installation layout, source pin and acceptance criteria. See [docs/IMPLEMENTATION_CHECKLIST.md](docs/IMPLEMENTATION_CHECKLIST.md) for the completed engineering work and outstanding device/game tests.
 
 ## Reference hardware
 
-Redmi Note 14 Pro 5G (device identifier Xiaomi 24090RA29I, Mali-G615 MC2, Android 16, Vulkan 1.3.247). Android surface presentation and the old prototype's native 3D draw have been validated on this device. The new engine selects Vortek 3.0 + Gladio 1.2 + DXVK 2.4.1 for this non-Adreno GPU, but that guest graphics path has not been tested on the phone.
+POCO X7 5G (MediaTek Dimensity 7300-Ultra, Mali-G615 MC2, 8 GB RAM, Android 16). The integrated engine is ARM64-only and selects Vortek 3.0 + Gladio 1.2 + DXVK 2.4.1 for this non-Adreno GPU. The guest graphics path has not yet been tested on the phone.
 
 ## Runtime architecture
 
