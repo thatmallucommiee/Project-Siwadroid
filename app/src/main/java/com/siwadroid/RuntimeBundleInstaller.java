@@ -174,6 +174,89 @@ public final class RuntimeBundleInstaller {
         }
     }
 
+    /**
+     * Preserve existing user data and a previously installed Wine runtime when
+     * the immutable base rootfs is repaired or upgraded.
+     */
+    static void preserveExistingRuntimeData(File existingRootfs, File stagedRootfs) throws IOException {
+        if (existingRootfs == null || !existingRootfs.isDirectory()) return;
+        Path sourceRoot = existingRootfs.toPath().toAbsolutePath().normalize();
+        Path destinationRoot = stagedRootfs.toPath().toAbsolutePath().normalize();
+        copyPreservedPath(sourceRoot, sourceRoot.resolve("home"), destinationRoot);
+        copyPreservedPath(sourceRoot, sourceRoot.resolve("opt/installed-wine"), destinationRoot);
+    }
+
+    static void copyPreservedPath(Path sourceRoot, Path sourcePath, Path destinationRoot) throws IOException {
+        Path root = sourceRoot.toAbsolutePath().normalize();
+        Path source = sourcePath.toAbsolutePath().normalize();
+        Path destination = destinationRoot.toAbsolutePath().normalize();
+        if (!source.startsWith(root) || source.equals(root)) {
+            throw new IOException("Refusing to preserve a path outside the previous runtime root.");
+        }
+        if (!destination.isAbsolute()) throw new IOException("Invalid staged runtime root.");
+        if (!Files.exists(source, LinkOption.NOFOLLOW_LINKS)) return;
+        copyPreservedEntry(root, source, destination);
+    }
+
+    private static void copyPreservedEntry(Path sourceRoot, Path source, Path destinationRoot) throws IOException {
+        Path relative = sourceRoot.relativize(source);
+        Path target = destinationRoot.resolve(relative).normalize();
+        if (!target.startsWith(destinationRoot)) {
+            throw new IOException("Preserved runtime data escaped the staged root.");
+        }
+        Path parent = target.getParent();
+        if (parent == null || !parent.startsWith(destinationRoot)) {
+            throw new IOException("Preserved runtime data has an invalid parent.");
+        }
+        Files.createDirectories(parent);
+
+        if (Files.isSymbolicLink(source)) {
+            String linkName = Files.readSymbolicLink(source).toString();
+            Path oldTarget = symlinkTarget(sourceRoot, source, linkName);
+            Path stagedTarget = destinationRoot.resolve(sourceRoot.relativize(oldTarget)).normalize();
+            if (!stagedTarget.startsWith(destinationRoot)) {
+                throw new IOException("Preserved symbolic link escaped the staged root.");
+            }
+            deleteRecursively(target.toFile());
+            Files.createSymbolicLink(target, target.getParent().relativize(stagedTarget));
+            return;
+        }
+
+        if (Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) {
+                deleteRecursively(target.toFile());
+            }
+            Files.createDirectories(target);
+            try (DirectoryStream<Path> children = Files.newDirectoryStream(source)) {
+                for (Path child : children) copyPreservedEntry(sourceRoot, child, destinationRoot);
+            }
+            copyUnixModeIfAvailable(source, target);
+            return;
+        }
+
+        if (Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)
+                    && Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) {
+                deleteRecursively(target.toFile());
+            }
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+            copyUnixModeIfAvailable(source, target);
+            return;
+        }
+
+        throw new IOException("Cannot safely preserve a special filesystem entry: " + source);
+    }
+
+    private static void copyUnixModeIfAvailable(Path source, Path destination) {
+        try {
+            Object mode = Files.getAttribute(source, "unix:mode", LinkOption.NOFOLLOW_LINKS);
+            if (mode instanceof Number) chmod(destination.toFile(), safeTarMode(((Number) mode).intValue()));
+        } catch (IOException | UnsupportedOperationException | IllegalArgumentException ignored) {
+            // Preserve contents and retain the safe permissions of the app filesystem.
+        }
+    }
+
     private static boolean hasArm64Abi() {
         for (String abi : Build.SUPPORTED_ABIS) {
             if ("arm64-v8a".equals(abi)) return true;
