@@ -45,9 +45,9 @@ def main() -> None:
     build_gradle = app / "build.gradle"
     replace_once(build_gradle, "applicationId 'com.winlator'",
                  "applicationId 'com.siwadroid'", "application ID")
-    replace_once(build_gradle, "versionCode 34", "versionCode 14", "version code")
+    replace_once(build_gradle, "versionCode 34", "versionCode 15", "version code")
     replace_once(build_gradle, 'versionName "11.3"',
-                 'versionName "1.0.0-alpha.4"', "version name")
+                 'versionName "1.0.0-alpha.5"', "version name")
 
     gradle = build_gradle.read_text(encoding="utf-8")
     if "SIWADROID_KEYSTORE_PATH" not in gradle:
@@ -165,6 +165,19 @@ def main() -> None:
             return;
         }""",
         "launcher-only MainActivity lifecycle and rootfs bootstrap",
+    )
+    replace_once(
+        main_activity,
+        """    public void onBackPressed() {
+        if (currentFragment != null && currentFragment.isVisible()) {""",
+        """    public void onBackPressed() {
+        if (editInputControls) {
+            setResult(RESULT_OK);
+            finish();
+            return;
+        }
+        if (currentFragment != null && currentFragment.isVisible()) {""",
+        "return from touch editor on Android Back",
     )
 
     xserver_activity = app / "src/main/java/com/winlator/XServerDisplayActivity.java"
@@ -509,7 +522,7 @@ def main() -> None:
     fragment.write_text(source, encoding="utf-8")
 
     print("Prepared SiwaDroid engine from pinned Winlator source.")
-    print("Package: com.siwadroid | Version: 1.0.0-alpha.4 | Origins-only launcher, runtime bootstrap and touch profile")
+    print("Package: com.siwadroid | Version: 1.0.0-alpha.5 | Origins-only launcher, runtime bootstrap and touch profile")
 
 
 if __name__ == "__main__":
