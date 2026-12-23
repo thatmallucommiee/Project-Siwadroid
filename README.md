@@ -1,54 +1,36 @@
 # SiwaDroid
 
-Experimental, multi-device Android compatibility research project targeting x86-64 Windows game workloads on Android.
+Experimental Android-native Windows compatibility and execution-layer research project. It is not a traditional full-system PC emulator.
 
-## Device support strategy
+## Current application milestone (0.5.0)
 
-SiwaDroid is not designed exclusively for the POCO X7 5G. The Android application targets Android 8.0 (API 26) and newer, and the native diagnostics library is built for these Android ABIs:
+- Multi-ABI Android APK: `arm64-v8a`, `armeabi-v7a`, and `x86_64`.
+- Native Vulkan physical-device and capability diagnostics.
+- Android Vulkan surface, swapchain, render-pass, and presentation smoke test.
+- Host profile: ABI family, available CPU cores, total/available RAM, app memory class, and low-memory threshold.
+- Vulkan rendering work is dispatched off the Android UI thread; stale surface results are discarded after lifecycle changes.
+- Stable signing is retained through the existing CI secrets and keystore workflow.
 
-- `arm64-v8a` — 64-bit ARM phones and tablets.
-- `armeabi-v7a` — 32-bit ARM devices.
-- `x86_64` — 64-bit x86 Android devices and emulators.
+The Vulkan smoke test currently clears and presents a frame. It is not yet a textured 3D scene, and it does not establish Direct3D or Windows-game compatibility.
 
-Android selects the matching native library for the device. Devices without a supported ABI or Vulkan implementation must show a clear unsupported/unavailable status rather than crash.
+## Architecture and compatibility status
 
-**Initial test device:** POCO X7 5G — MediaTek Dimensity 7300 Ultra, Mali-G615 MC2, 8 GB RAM. This is the first validation target, not the only intended target.
+The intended architecture is an Android-native host with CPU instruction translation, Windows API compatibility, and graphics API translation. The Android kernel and vendor GPU driver remain the host platform.
 
-## Project status
+Not integrated yet:
+- x86-64 CPU translation runtime.
+- Wine / Windows API compatibility layer.
+- DXVK or another Direct3D-to-Vulkan implementation.
+- PC-game launch, input, audio, and storage integration.
 
-This repository contains an Android application, native Vulkan capability diagnostics, and CI build configuration. It is not yet a working PC-game compatibility runtime, and it does not currently run Assassin's Creed Origins.
+ABI support alone does not guarantee that a device can run a Windows game. Vulkan extension coverage, driver behavior, memory pressure, thermal limits, CPU translation performance, and game-specific requirements must be validated independently.
 
-## Intended architecture
+## Device support
 
-- Android-native application and lifecycle management.
-- Runtime detection of Android version, CPU ABI, memory, Vulkan physical devices, driver and graphics capabilities.
-- Research into ARM64-hosted x86-64 CPU translation and Windows compatibility components.
-- Research into Direct3D-to-Vulkan graphics translation, subject to device-driver support and upstream compatibility.
+The app targets Android 8.0 (API 26) and newer, with native builds for the three ABIs above. The initial hardware validation device is POCO X7 5G (Dimensity 7300 Ultra, Mali-G615 MC2). Other devices require their own runtime tests; no blanket compatibility claim is made.
 
-A compatibility layer is not a native port. Performance and compatibility vary by device and must be measured on real hardware. Supporting an Android ABI does not guarantee that a specific PC game will run on that device.
+## Build and validation
 
-## Compatibility-layer scope
+GitHub Actions builds the APK using Android SDK, NDK, CMake, and Gradle. A successful CI build proves compilation and packaging only. Real-device Vulkan presentation and sustained rendering must be tested on hardware.
 
-SiwaDroid is an Android-native Windows compatibility and execution layer, not a traditional full-system PC emulator. The intended research direction is CPU instruction translation, Windows API compatibility, and graphics API translation while using the Android host kernel and GPU driver. These components are not integrated yet.
-
-The Vulkan preflight report checks baseline API, queue, extension and format capabilities. A passing result is only an initial hardware screen; it does not certify DXVK compatibility or prove that a game will render. Actual device creation, Android surface presentation, shader execution, and sustained rendering still require separate runtime tests.
-
-## Legal and repository boundaries
-
-Only original project code, documentation, build configuration, and properly licensed upstream references belong here. Do not commit commercial game files, copyrighted assets, cracks, DRM-bypass components, or third-party binaries without appropriate rights.
-
-SiwaDroid will not implement or distribute DRM circumvention or crack installation.
-
-## Build
-
-The GitHub Actions workflow builds the Android APK using a hosted Android SDK, NDK and CMake. The APK includes native libraries for the ABIs listed above.
-
-## Roadmap
-
-1. Establish a reproducible multi-ABI Android APK build.
-2. Validate Vulkan and device diagnostics across different manufacturers and GPU vendors.
-3. Evaluate CPU translation and Windows compatibility components.
-4. Evaluate graphics translation and input integration.
-5. Measure memory use, thermals, stability, and frame pacing on a range of real devices.
-
-Every milestone must be validated independently.
+Only original code and properly licensed dependencies/assets belong in this repository. Do not commit commercial game files, cracks, DRM-bypass components, or unlicensed third-party binaries.
