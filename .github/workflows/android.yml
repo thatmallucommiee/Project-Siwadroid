@@ -53,7 +53,7 @@ jobs:
       - name: Install Vulkan shader compiler
         run: |
           sudo apt-get update
-          sudo apt-get install -y glslang-tools python3
+          sudo apt-get install -y glslang-tools spirv-tools python3
 
       - name: Run JVM unit tests
         run: gradle --no-daemon testDebugUnitTest
