@@ -1,0 +1,54 @@
+package com.siwadroid;
+
+import org.junit.Test;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
+
+public class RuntimeBundleInstallerTest {
+    private final Path root = Paths.get("/tmp/siwadroid-test-root").toAbsolutePath().normalize();
+
+    @Test public void normalArchivePathsStayUnderRoot() throws Exception {
+        assertEquals(root.resolve("usr/bin/box64"),
+                RuntimeBundleInstaller.archiveEntryPath(root, "./usr/bin/box64"));
+        assertEquals(root.resolve("etc/passwd"),
+                RuntimeBundleInstaller.archiveEntryPath(root, "/etc/passwd"));
+    }
+
+    @Test public void blocksParentTraversal() throws Exception {
+        assertRejected("../outside");
+        assertRejected("usr/../../outside");
+        assertRejected("/../../outside");
+    }
+
+    @Test public void absoluteAndRelativeSymlinkTargetsAreRootedInsideRootfs() throws Exception {
+        Path link = root.resolve("usr/bin/tool");
+        assertEquals(root.resolve("usr/lib/libc.so"),
+                RuntimeBundleInstaller.symlinkTarget(root, link, "../lib/libc.so"));
+        assertEquals(root.resolve("usr/lib/ld-linux-aarch64.so.1"),
+                RuntimeBundleInstaller.symlinkTarget(root, link, "/usr/lib/ld-linux-aarch64.so.1"));
+    }
+
+    @Test public void blocksSymlinkEscape() throws Exception {
+        Path link = root.resolve("usr/bin/tool");
+        try {
+            RuntimeBundleInstaller.symlinkTarget(root, link, "../../../../../../etc/passwd");
+            fail("Expected symlink traversal to be rejected");
+        } catch (IOException expected) {
+            // expected
+        }
+    }
+
+    private void assertRejected(String path) throws Exception {
+        try {
+            RuntimeBundleInstaller.archiveEntryPath(root, path);
+            fail("Expected archive path to be rejected: " + path);
+        } catch (IOException expected) {
+            // expected
+        }
+    }
+}
