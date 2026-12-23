@@ -2,6 +2,7 @@ package com.siwadroid;
 
 import android.content.Context;
 import android.os.StatFs;
+import android.os.Build;
 import android.system.Os;
 import android.system.ErrnoException;
 
@@ -91,6 +92,9 @@ public final class RuntimeBundleInstaller {
         File backupDir = new File(runtimeDir, "rootfs.backup");
 
         try {
+            if (!hasArm64Abi()) {
+                throw new IOException("This pinned Box64 base runtime requires an ARM64 Android host (arm64-v8a).");
+            }
             checkSpace(context.getFilesDir());
             if (!runtimeDir.isDirectory() && !runtimeDir.mkdirs()) {
                 throw new IOException("Could not create the private runtime directory.");
@@ -153,6 +157,18 @@ public final class RuntimeBundleInstaller {
                             + ". The previous runtime was preserved.",
                     rootfsDir.exists() ? rootfsDir : null);
         }
+    }
+
+    private static boolean hasArm64Abi() {
+        for (String abi : Build.SUPPORTED_ABIS) {
+            if ("arm64-v8a".equals(abi)) return true;
+        }
+        return false;
+    }
+
+    /** Keep ordinary Unix permissions but strip setuid, setgid and sticky bits. */
+    static int safeTarMode(int archiveMode) {
+        return archiveMode & 0777;
     }
 
     private static void checkSpace(File filesDir) throws IOException {
@@ -263,7 +279,7 @@ public final class RuntimeBundleInstaller {
 
                 if (entry.isDirectory()) {
                     Files.createDirectories(output);
-                    directoryModes.put(output, entry.getMode() & 07777);
+                    directoryModes.put(output, safeTarMode(entry.getMode()));
                     continue;
                 }
 
@@ -314,7 +330,7 @@ public final class RuntimeBundleInstaller {
                     out.flush();
                     fileOut.getFD().sync();
                 }
-                chmod(output.toFile(), entry.getMode() & 07777);
+                chmod(output.toFile(), safeTarMode(entry.getMode()));
                 notifyProgress(listener, stage, expandedBytes, -1);
             }
         }
