@@ -95,25 +95,35 @@ def main() -> None:
                  'activity.getPackageName()+".FileProvider"',
                  "FileProvider URI authority")
 
-    # A basename-only path made the upstream helper call substring(0, -1).
-    replace_once(
-        file_utils,
-        "        path = StringUtils.removeEndSlash(path);\\n"
-        "        int index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\\\'));\\n"
-        "        return path.substring(0, index);",
-        "        path = StringUtils.removeEndSlash(path);\\n"
-        "        int index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\\\'));\\n"
-        '        return index < 0 ? "" : path.substring(0, index);',
-        "basename-only executable path",
-    )
+    # The upstream helper assumes a slash exists. Scope the edit to getDirname()
+    # so a bare executable filename cannot trigger substring(0, -1).
+    file_utils_source = file_utils.read_text(encoding="utf-8")
+    dirname_start = file_utils_source.find("public static String getDirname(String path)")
+    if dirname_start < 0:
+        raise RuntimeError("FileUtils.getDirname() was not found in the pinned source")
+    dirname_guard = '        return index < 0 ? "" : path.substring(0, index);'
+    dirname_return = "        return path.substring(0, index);"
+    if dirname_guard not in file_utils_source[dirname_start:]:
+        return_at = file_utils_source.find(dirname_return, dirname_start)
+        if return_at < 0:
+            raise RuntimeError("Unexpected FileUtils.getDirname() implementation")
+        file_utils_source = (file_utils_source[:return_at] + dirname_guard
+                             + file_utils_source[return_at + len(dirname_return):])
+        file_utils.write_text(file_utils_source, encoding="utf-8")
 
     xserver_activity = app / "src/main/java/com/winlator/XServerDisplayActivity.java"
-    replace_once(
-        xserver_activity,
-        r'            cmdArgs = "/dir "+StringUtils.escapeDOSPath(execDir)+" \""+filename+"\""+execArgs;',
-        r'            cmdArgs = (!execDir.isEmpty() ? "/dir "+StringUtils.escapeDOSPath(execDir)+" " : "")+"\""+filename+"\""+execArgs;',
-        "Wine command with no parent directory",
-    )
+    xserver_source = xserver_activity.read_text(encoding="utf-8")
+    old_prefix = '            cmdArgs = "/dir "+StringUtils.escapeDOSPath(execDir)'
+    new_command = r'''            cmdArgs = (!execDir.isEmpty() ? "/dir "+StringUtils.escapeDOSPath(execDir)+" " : "")+"\""+filename+"\""+execArgs;'''
+    if new_command not in xserver_source:
+        command_lines = xserver_source.splitlines()
+        for index, line in enumerate(command_lines):
+            if line.startswith(old_prefix):
+                command_lines[index] = new_command
+                xserver_activity.write_text("\n".join(command_lines) + "\n", encoding="utf-8")
+                break
+        else:
+            raise RuntimeError("Unexpected Wine start-command implementation")
 
     # Carry the repository-owned SiwaDroid launcher mark into the full upstream
     # runtime APK. Patching only the prototype app resources is not sufficient:
