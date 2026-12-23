@@ -44,7 +44,7 @@ Redmi Note 14 Pro 5G (device identifier Xiaomi 24090RA29I, Mali-G615 MC2, Androi
 
 See [docs/RUNTIME_ARCHITECTURE.md](docs/RUNTIME_ARCHITECTURE.md) for the execution boundaries, Android Bionic versus glibc separation, graphics-backend plan, component-install contract and playable-beta acceptance criteria.
 
-The machine-readable component state is in [runtime/components.json](runtime/components.json). Third-party runtime and build-library notices are in [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
+The machine-readable component state is in [runtime/components.json](runtime/components.json). Third-party runtime and build-library notices are in [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md). See [docs/IMPLEMENTATION_CHECKLIST.md](docs/IMPLEMENTATION_CHECKLIST.md) for completed work and the remaining CI/device/game acceptance tests.
 
 ## Build and validation
 
