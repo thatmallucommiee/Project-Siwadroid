@@ -78,6 +78,16 @@ CI success proves source compilation and packaging only. It does not prove runti
 - SAF selection is persisted and resolved to the primary shared-storage path; launch checks the executable and non-empty game archives.
 - The container defaults to 960×540, Box64 PERFORMANCE, the upstream default graphics driver (Vortek on the target Mali path), DXVK and the full frame-rating HUD.
 
+## Latest CI artifact
+
+- Version: `1.0.0-alpha.5` (version code 15), ARM64.
+- Workflow run: [#68](https://github.com/thatmallucommiee/Project-Siwadroid/actions/runs/51339140730) — successful.
+- Artifact: `SiwaDroid-1.0.0-alpha.5-arm64-apk`.
+- ZIP SHA-256: `9668b33141060e12c2a8c48485b7b390114388cadfe343ea4b2677f529e77bcc`.
+- APK SHA-256: `94ca81ab3ff139dd6c6e2e34014ee978ce870b02896c6b43357637fa5f6585c3`.
+
+The build verifies compilation, package identity, signature, alignment, ARM64 runtime libraries, rootfs/runtime assets and launcher resources. It does not establish device runtime stability or game compatibility.
+
 ## Device acceptance gates
 
 - Runtime/rootfs setup and Wine prefix creation.
