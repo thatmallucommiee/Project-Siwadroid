@@ -57,6 +57,9 @@ jobs:
           grep -Fq "/data/data/com.siwadroid/cache" "$NATIVE/winlator/include/winlator.h"
           grep -Fq "/data/data/com.siwadroid/files/rootfs/tmp/.vortek/V0" "$NATIVE/vortekrenderer/include/vortek.h"
           grep -Fq "/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0" "$NATIVE/gladiorenderer/include/gladio.h"
+          grep -Fq 'new File(rootPath, relativePath)' vendor/winlator-app/app/src/main/java/com/winlator/xconnector/UnixSocketConfig.java
+          grep -Fq 'UnixSocketConfig.create(rootPath, UnixSocketConfig.VORTEK_SERVER_PATH)' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
+          grep -Fq 'UnixSocketConfig.create(rootPath, UnixSocketConfig.XSERVER_PATH)' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
 
       - name: Build arm64 SiwaDroid APK
         working-directory: vendor/winlator-app
@@ -102,8 +105,18 @@ jobs:
             require_entry "lib/arm64-v8a/$library"
           done
           require_native_string libwinlator.so "/data/data/com.siwadroid/cache"
-          require_native_string libvortekrenderer.so "/data/data/com.siwadroid/files/rootfs/tmp/.vortek/V0"
-          require_native_string libgladiorenderer.so "/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0"
+          require_native_string libvortekrenderer.so "/data/data/com.siwadroid/cache"
+          require_native_string libgladiorenderer.so "/data/data/com.siwadroid/cache"
+          require_dex_string() {
+            local expected="$1"
+            unzip -p "$APK" classes.dex | strings | grep -F "$expected" >/dev/null || {
+              echo "::error::Missing Java Unix-socket path in classes.dex: $expected"
+              return 1
+            }
+            echo "Verified Java Unix-socket path: $expected"
+          }
+          require_dex_string "/tmp/.vortek/V0"
+          require_dex_string "/tmp/.X11-unix/X0"
           if unzip -p "$APK" lib/arm64-v8a/libwinlator.so lib/arm64-v8a/libvortekrenderer.so lib/arm64-v8a/libgladiorenderer.so | strings | grep -F "/data/data/com.winlator" >/dev/null; then
             echo "::error::A native runtime library still references the upstream application ID."
             exit 1
