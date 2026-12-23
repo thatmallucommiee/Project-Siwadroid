@@ -132,8 +132,8 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
             VkPhysicalDeviceVulkan11Features f11{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
             VkPhysicalDeviceVulkan12Features f12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
             VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
-            f11.pNext = &f12;
-            f12.pNext = &f13;
+            f11.pNext = properties.apiVersion >= VK_API_VERSION_1_2 ? &f12 : nullptr;
+            f12.pNext = properties.apiVersion >= VK_API_VERSION_1_3 ? &f13 : nullptr;
             VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
             f2.pNext = &f11;
             vkGetPhysicalDeviceFeatures2(device, &f2);
