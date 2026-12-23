@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
         try { report = nativeVulkanReport(); }
         catch (UnsatisfiedLinkError e) { report = "Native Vulkan probe is unavailable in this build."; }
         catch (Exception e) { report = "Probe error: " + e.getClass().getSimpleName() + ": " + e.getMessage(); }
-        addSection(root, "VULKAN DRIVER / PHYSICAL DEVICE", report);
+        addSection(root, "VULKAN CAPABILITIES / PHYSICAL DEVICE", report);
 
         addSection(root, "PROJECT STATUS", "Native Android diagnostics: integrated\n"
             + "Compatibility runtime: not integrated\n"
