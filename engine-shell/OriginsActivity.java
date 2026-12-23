@@ -24,18 +24,25 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
 import com.winlator.box64.Box64Preset;
 import com.winlator.core.AppUtils;
+import com.winlator.core.FileUtils;
+import com.winlator.inputcontrols.ControlsProfile;
+import com.winlator.inputcontrols.InputControlsManager;
+import com.winlator.xenvironment.RootFSInstaller;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 import com.winlator.xenvironment.RootFS;
 import com.winlator.widget.FrameRating;
 
 import java.io.File;
 
-public final class OriginsActivity extends AppCompatActivity {
+public final class OriginsActivity extends MainActivity {
     private static final int REQUEST_GAME_FOLDER = 7401;
     private static final int REQUEST_ALL_FILES = 7402;
     private static final int REQUEST_CONTROLS = 7403;
@@ -55,6 +62,8 @@ public final class OriginsActivity extends AppCompatActivity {
     private Container originsContainer;
     private boolean activityActive;
     private boolean launching;
+    private boolean creatingOriginsContainer;
+    private int controlsProfileId = -1;
 
     private final Runnable refreshTask = new Runnable() {
         @Override public void run() {
@@ -66,6 +75,7 @@ public final class OriginsActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle state) {
+        getIntent().putExtra("siwadroid_origins_launcher", true);
         super.onCreate(state);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         applyImmersiveMode();
@@ -277,16 +287,22 @@ public final class OriginsActivity extends AppCompatActivity {
             gameStatus.setText("ACOrigins.exe not found. Select the game's installation folder.");
         }
 
-        originsContainer = findOriginsContainer();
-        boolean runtimeReady = originsContainer != null;
-        if (runtimeReady) {
+        RootFS rootFS = RootFS.find(this);
+        boolean rootFSReady = rootFS.isValid() && rootFS.getVersion() >= RootFSInstaller.LATEST_VERSION;
+        originsContainer = rootFSReady ? findOriginsContainer() : null;
+        if (originsContainer != null) {
+            ensureRuntimeDefaults(originsContainer);
             runtimeStatus.setText("Origins profile ready  •  " + originsContainer.getScreenSize()
                     + "  •  Box64 " + originsContainer.getBox64Preset());
-            ensureRuntimeDefaults(originsContainer);
-        } else if (RootFS.find(this).isValid()) {
-            runtimeStatus.setText("Linux runtime is installed. Preparing the Origins profile...");
+        } else if (rootFSReady) {
+            runtimeStatus.setText(creatingOriginsContainer
+                    ? "Creating the Origins runtime profile..."
+                    : "Preparing the Origins runtime profile...");
+            if (!creatingOriginsContainer) createOriginsContainer();
+        } else if (rootFS.isValid()) {
+            runtimeStatus.setText("Updating the Linux runtime. Keep SiwaDroid open during setup.");
         } else {
-            runtimeStatus.setText("Installing or preparing the Linux runtime. Keep SiwaDroid open during first setup.");
+            runtimeStatus.setText("Installing the Linux runtime. Keep SiwaDroid open during first setup.");
         }
 
         playButton.setEnabled(gameReady && runtimeReady && !launching);
@@ -320,7 +336,129 @@ public final class OriginsActivity extends AppCompatActivity {
             container.setDXWrapper(com.winlator.container.DXWrappers.DXVK);
             changed = true;
         }
+        if (container.getBox64Preset() == null || container.getBox64Preset().isEmpty()) {
+            container.setBox64Preset(Box64Preset.PERFORMANCE);
+            changed = true;
+        }
+        int profileId = ensureOriginsControlsProfile();
+        if (!String.valueOf(profileId).equals(container.getExtra("controlsProfile"))) {
+            container.putExtra("controlsProfile", String.valueOf(profileId));
+            changed = true;
+        }
         if (changed) container.saveData();
+    }
+
+    private void createOriginsContainer() {
+        if (creatingOriginsContainer) return;
+        creatingOriginsContainer = true;
+        try {
+            JSONObject data = new JSONObject();
+            data.put("name", PROFILE_NAME);
+            data.put("screenSize", "960x540");
+            data.put("graphicsDriver", com.winlator.container.GraphicsDrivers.getDefaultDriver(this));
+            data.put("dxwrapper", com.winlator.container.DXWrappers.DXVK);
+            data.put("box64Preset", Box64Preset.PERFORMANCE);
+            data.put("extraData", new JSONObject());
+            ContainerManager manager = new ContainerManager(this);
+            manager.createContainerAsync(data, container -> {
+                creatingOriginsContainer = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (container == null) {
+                    runtimeStatus.setText("Could not create the Origins profile. Check free storage and restart SiwaDroid to retry.");
+                } else {
+                    ensureRuntimeDefaults(container);
+                    originsContainer = container;
+                    refreshState();
+                }
+            });
+        } catch (JSONException | RuntimeException error) {
+            creatingOriginsContainer = false;
+            android.util.Log.e("SiwaDroid", "Origins profile creation failed", error);
+            runtimeStatus.setText("Origins profile setup failed: " + error.getClass().getSimpleName());
+        }
+    }
+
+    private int ensureOriginsControlsProfile() {
+        if (controlsProfileId > 0) return controlsProfileId;
+        InputControlsManager controlsManager = new InputControlsManager(this);
+        ControlsProfile profile = null;
+        for (ControlsProfile candidate : controlsManager.getProfiles(true)) {
+            if ("Assassin's Creed Origins".equals(candidate.getName())) {
+                profile = candidate;
+                break;
+            }
+        }
+
+        if (profile != null) {
+            File profileFile = ControlsProfile.getProfileFile(this, profile.id);
+            try {
+                JSONObject saved = new JSONObject(FileUtils.readString(profileFile));
+                JSONArray savedElements = saved.optJSONArray("elements");
+                if (savedElements != null && savedElements.length() > 0) {
+                    controlsProfileId = profile.id;
+                    return controlsProfileId;
+                }
+            } catch (JSONException ignored) { }
+        } else {
+            profile = controlsManager.createProfile("Assassin's Creed Origins");
+        }
+
+        try {
+            JSONObject data = new JSONObject();
+            data.put("id", profile.id);
+            data.put("name", "Assassin's Creed Origins");
+            data.put("cursorSpeed", 1.15);
+            JSONArray elements = new JSONArray();
+            addOriginsControl(elements, "STICK", "CIRCLE",
+                    new String[]{"KEY_W", "KEY_D", "KEY_S", "KEY_A"}, 1.18, 0.12, 0.74, "MOVE");
+            addOriginsControl(elements, "TRACKPAD", "CIRCLE",
+                    new String[]{"MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"},
+                    1.20, 0.72, 0.72, "CAMERA");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"MOUSE_LEFT_BUTTON", "NONE", "NONE", "NONE"}, 0.90, 0.91, 0.77, "ATTACK");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"MOUSE_RIGHT_BUTTON", "NONE", "NONE", "NONE"}, 0.82, 0.77, 0.57, "AIM");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_SPACE", "NONE", "NONE", "NONE"}, 0.85, 0.91, 0.59, "PARKOUR");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_E", "NONE", "NONE", "NONE"}, 0.80, 0.78, 0.88, "INTERACT");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_F", "NONE", "NONE", "NONE"}, 0.78, 0.63, 0.86, "ASSASSINATE");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_SHIFT_L", "NONE", "NONE", "NONE"}, 0.78, 0.12, 0.48, "SPRINT");
+            addOriginsControl(elements, "BUTTON", "CIRCLE",
+                    new String[]{"KEY_Q", "NONE", "NONE", "NONE"}, 0.72, 0.50, 0.88, "TOOL");
+            addOriginsControl(elements, "BUTTON", "ROUND_RECT",
+                    new String[]{"KEY_TAB", "NONE", "NONE", "NONE"}, 0.68, 0.50, 0.11, "MAP");
+            addOriginsControl(elements, "BUTTON", "ROUND_RECT",
+                    new String[]{"KEY_ESC", "NONE", "NONE", "NONE"}, 0.68, 0.13, 0.11, "MENU");
+            data.put("elements", elements);
+            FileUtils.writeString(ControlsProfile.getProfileFile(this, profile.id), data.toString());
+            controlsProfileId = profile.id;
+            return controlsProfileId;
+        } catch (JSONException | RuntimeException error) {
+            android.util.Log.e("SiwaDroid", "Could not write Origins touch controls", error);
+            return profile.id;
+        }
+    }
+
+    private void addOriginsControl(JSONArray elements, String type, String shape,
+                                   String[] bindings, double scale, double x, double y,
+                                   String text) throws JSONException {
+        JSONObject element = new JSONObject();
+        element.put("type", type);
+        element.put("shape", shape);
+        JSONArray bindingArray = new JSONArray();
+        for (String binding : bindings) bindingArray.put(binding);
+        element.put("bindings", bindingArray);
+        element.put("scale", scale);
+        element.put("opacity", 0.68);
+        element.put("x", x);
+        element.put("y", y);
+        element.put("toggleSwitch", false);
+        element.put("text", text);
+        element.put("iconId", 0);
+        elements.put(element);
     }
 
     private boolean hasAllFilesAccess() {
