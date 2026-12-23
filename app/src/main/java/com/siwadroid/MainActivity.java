@@ -7,6 +7,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.Gravity;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -19,6 +21,7 @@ public final class MainActivity extends Activity {
     }
 
     private static native String nativeVulkanReport();
+    private static native String nativeRenderFrame(android.view.Surface surface);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,6 +38,35 @@ public final class MainActivity extends Activity {
         title.setTextSize(27);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         root.addView(title);
+
+        TextView rendererStatus = new TextView(this);
+        rendererStatus.setText("VULKAN RENDER TEST\\nWaiting for Android surface...");
+        rendererStatus.setTextColor(0xFFD2D5DC);
+        rendererStatus.setTextSize(14);
+        rendererStatus.setPadding(0, pad / 2, 0, pad / 2);
+        SurfaceView renderSurface = new SurfaceView(this);
+        LinearLayout.LayoutParams surfaceParams = new LinearLayout.LayoutParams(-1,
+            (int) (220 * getResources().getDisplayMetrics().density));
+        surfaceParams.topMargin = pad;
+        root.addView(renderSurface, surfaceParams);
+        root.addView(rendererStatus);
+        renderSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder holder) {
+                rendererStatus.setText("VULKAN RENDER TEST\\nSurface created. Preparing GPU...");
+            }
+            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                try {
+                    rendererStatus.setText(nativeRenderFrame(holder.getSurface()));
+                } catch (UnsatisfiedLinkError e) {
+                    rendererStatus.setText("Renderer native library unavailable.");
+                } catch (Exception e) {
+                    rendererStatus.setText("Renderer error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+                }
+            }
+            @Override public void surfaceDestroyed(SurfaceHolder holder) {
+                rendererStatus.setText("VULKAN RENDER TEST\\nSurface destroyed.");
+            }
+        });
 
         addSection(root, "DEVICE", "Model: " + Build.MANUFACTURER + " " + Build.MODEL
             + "\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
