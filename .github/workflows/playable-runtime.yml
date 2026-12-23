@@ -134,8 +134,23 @@ jobs:
           require_entry "res/drawable/ic_launcher_foreground.xml"
           require_entry "res/mipmap-anydpi-v26/ic_launcher.xml"
           require_entry "res/mipmap-anydpi-v26/ic_launcher_round.xml"
+          if ! unzip -Z1 "$APK" | grep -E '(^|/)ic_launcher(_round)?\\.webp
+          sha256sum "$APK"
+
+      - name: Upload SiwaDroid playable-runtime APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SiwaDroid-1.0.0-alpha.1-arm64-apk
+          path: vendor/winlator-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 90
+ >/dev/null; then
+            echo "::error::Canonical SiwaDroid launcher bitmap resources are missing from the APK."
+            exit 1
+          fi
+          "$AAPT" dump resources "$APK" | grep -F "siwadroid_launcher_art" >/dev/null
           "$AAPT" dump resources "$APK" | grep -F "siwadroid_icon_background" >/dev/null
-          echo "Verified SiwaDroid adaptive launcher icon resources."
+          echo "Verified the canonical SiwaDroid bitmap artwork and adaptive launcher resources."
           sha256sum "$APK"
 
       - name: Upload SiwaDroid playable-runtime APK
