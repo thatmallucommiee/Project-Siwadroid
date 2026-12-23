@@ -26,6 +26,12 @@ public class RuntimeBundleInstallerTest {
         }
     }
 
+    @Test public void stripsSpecialPermissionBitsFromArchiveModes() {
+        assertEquals(0755, RuntimeBundleInstaller.safeTarMode(04755));
+        assertEquals(0644, RuntimeBundleInstaller.safeTarMode(02644));
+        assertEquals(0700, RuntimeBundleInstaller.safeTarMode(01700));
+    }
+
     @Test public void normalArchivePathsStayUnderRoot() throws Exception {
         assertEquals(root.resolve("usr/bin/box64"),
                 RuntimeBundleInstaller.archiveEntryPath(root, "./usr/bin/box64"));
