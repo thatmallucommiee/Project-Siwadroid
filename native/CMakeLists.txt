@@ -13,7 +13,7 @@ add_library(siwadroid_native SHARED
 )
 
 target_include_directories(siwadroid_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_options(siwadroid_native PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_compile_options(siwadroid_native PRIVATE -Wall -Wextra -Wpedantic -Werror -Wno-missing-field-initializers)
 
 find_library(android-lib android REQUIRED)
 find_library(log-lib log REQUIRED)
