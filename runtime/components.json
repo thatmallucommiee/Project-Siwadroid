@@ -12,23 +12,32 @@
     {
       "id": "linux-rootfs",
       "display_name": "Linux glibc userspace",
-      "status": "not_integrated",
+      "status": "installer_available_device_unverified",
       "required": true,
       "install_path": "rootfs",
-      "source_policy": "pinned upstream image or reproducible build",
-      "health_check": "execute /bin/sh and verify glibc loader"
+      "source_policy": "Winlator app rootfs asset pinned to base_installer.source_commit; exact byte size and Git blob SHA-1 verified before extraction",
+      "health_check": "Installer checks Linux shell presence; device execution and glibc loader smoke test are pending"
     },
     {
       "id": "box64",
       "display_name": "Box64 x86-64 Linux userspace translator",
-      "status": "not_integrated",
+      "status": "installer_available_device_unverified",
       "required": true,
       "architecture": "arm64-v8a host / x86_64 guest",
-      "install_path": "rootfs/usr/bin/box64",
+      "install_path": "rootfs/usr/local/bin/box64",
       "upstream": "https://github.com/ptitSeb/box64",
       "licence": "MIT",
       "dependency": "linux-rootfs",
-      "health_check": "execute a known x86-64 Linux test binary"
+      "health_check": "Installer validates ARM64 ELF header; execution of an x86-64 Linux test binary remains pending",
+      "source_asset": "app/src/main/assets/box64/box64-0.4.4.tzst at base_installer.source_commit"
+    },
+    {
+      "id": "process-supervisor",
+      "display_name": "Linux guest process supervisor / PRoot",
+      "status": "not_integrated",
+      "required": true,
+      "install_path": "runtime/bin/proot or another validated execution bridge",
+      "health_check": "Run a glibc shell under the Android app UID and validate filesystem and signal handling"
     },
     {
       "id": "wine",
@@ -86,5 +95,37 @@
     "status": "not_launchable",
     "executable": "ACOrigins.exe",
     "content_policy": "user-provided licensed game files only"
+  },
+  "base_installer": {
+    "status": "implemented_ci_verified_device_test_pending",
+    "host_abi": "arm64-v8a",
+    "source_repository": "https://github.com/brunodev85/winlator-app",
+    "source_commit": "94a5a4ee02a775705d421fa45f05110baf4bcf0d",
+    "assets": [
+      {
+        "path": "app/src/main/assets/rootfs.tzst",
+        "size_bytes": 65254618,
+        "git_blob_sha1": "3276da2f280707ccfded5dd76181e7bf7a53ec6e"
+      },
+      {
+        "path": "app/src/main/assets/box64/box64-0.4.4.tzst",
+        "size_bytes": 4540371,
+        "git_blob_sha1": "c505bc89a765f1e259491730f3064772bfb5e00f"
+      },
+      {
+        "path": "app/src/main/assets/box64/default.box64rc",
+        "size_bytes": 3417,
+        "git_blob_sha1": "bd2921537d127b868a2f4ba9c078ede02f7c3182"
+      }
+    ],
+    "install_path": "files/siwadroid/runtime/rootfs",
+    "limitations": [
+      "No PRoot/process supervisor",
+      "No Wine",
+      "No Android Bionic-to-guest graphics bridge",
+      "No Direct3D backend",
+      "No guest audio bridge",
+      "No guest input injection"
+    ]
   }
 }
