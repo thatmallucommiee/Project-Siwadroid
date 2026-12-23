@@ -34,7 +34,7 @@ The upstream Downloads drive mapping makes that folder correspond to:
 
 `/storage/emulated/0/Download/Assassin's Creed Origins/ACOrigins.exe`
 
-Place the complete, legally licensed game installation there, preserving the original directory layout. Then open the SiwaDroid container and run the Assassin's Creed Origins shortcut. The game itself is not included in the APK. Ubisoft Connect / game authentication must remain genuine; this integration does not bypass DRM or entitlement checks.
+Place the complete, legally licensed game installation there, preserving the original directory layout. Ubisoft Connect is also required for PC activation/authentication. Download the official Windows installer from [Ubisoft Connect](https://www.ubisoft.com/en-us/ubisoft-connect/download), save it as `UbisoftConnectInstaller.exe` directly in the Android Downloads folder, then run the **Install Ubisoft Connect** shortcut from SiwaDroid's Shortcuts page and sign in with the Ubisoft account that owns Origins. Once installed and authenticated, run **Assassin's Creed Origins**. The game itself is not included in the APK. This integration does not bypass Denuvo, Ubisoft Connect, or entitlement checks.
 
 The initial profile is only a launch configuration. It does not prove that game dependencies, Ubisoft Connect, the game renderer, video playback, saves or sustained performance work on the phone.
 
@@ -64,3 +64,12 @@ Do not mark the game playable until all of these have passed on the reference de
 - A sustained play session does not end in fatal crash, thermal shutdown or uncontrolled memory exhaustion.
 
 Assassin's Creed Origins is a demanding PC game. A successful launcher build is not evidence that this phone can sustain playable frame rates. Performance tuning must be based on measured in-game frame time, memory use and thermal behavior, not invented FPS targets.
+
+## Device storage and performance reality
+
+Ubisoft lists 75 GB of available storage and 6 GB of RAM in the game's minimum PC requirements. The Steam listing states 42 GB minimum storage, a GTX 660/Radeon R9 270-class 2 GB GPU, and notes Denuvo and VMProtect. Use 75 GB as a conservative storage target because game editions and launcher downloads differ. The phone's 8 GB of physical RAM is shared with Android, the driver and the runtime; the Mali-G615 is not equivalent to the listed desktop graphics cards. Expect compatibility and sustained performance to be uncertain even after the game launches.
+
+References:
+- Ubisoft system requirements: https://www.ubisoft.com/en-gb/help/assassins-creed-origins/article/system-requirements-of-assassins-creed-origins/000064383
+- Steam requirements and protection note: https://store.steampowered.com/app/582160/
+- Ubisoft Connect PC requirement: https://www.ubisoft.com/en-us/games/assassins-creed-origins
