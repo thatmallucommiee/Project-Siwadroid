@@ -45,9 +45,9 @@ def main() -> None:
     build_gradle = app / "build.gradle"
     replace_once(build_gradle, "applicationId 'com.winlator'",
                  "applicationId 'com.siwadroid'", "application ID")
-    replace_once(build_gradle, "versionCode 34", "versionCode 11", "version code")
+    replace_once(build_gradle, "versionCode 34", "versionCode 12", "version code")
     replace_once(build_gradle, 'versionName "11.3"',
-                 'versionName "1.0.0-alpha.1"', "version name")
+                 'versionName "1.0.0-alpha.2"', "version name")
 
     gradle = build_gradle.read_text(encoding="utf-8")
     if "SIWADROID_KEYSTORE_PATH" not in gradle:
@@ -95,18 +95,36 @@ def main() -> None:
                  'activity.getPackageName()+".FileProvider"',
                  "FileProvider URI authority")
 
+    # A basename-only path made the upstream helper call substring(0, -1).
+    replace_once(
+        file_utils,
+        "        int index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\\\'));\\n"
+        "        return path.substring(0, index);",
+        "        int index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\\\'));\\n"
+        '        return index < 0 ? "" : path.substring(0, index);',
+        "basename-only executable path",
+    )
+
+    xserver_activity = app / "src/main/java/com/winlator/XServerDisplayActivity.java"
+    replace_once(
+        xserver_activity,
+        r'            cmdArgs = "/dir "+StringUtils.escapeDOSPath(execDir)+" \\"+filename+"\\"+execArgs;',
+        r'            cmdArgs = (!execDir.isEmpty() ? "/dir "+StringUtils.escapeDOSPath(execDir)+" " : "")+"\\"+filename+"\\"+execArgs;',
+        "Wine command with no parent directory",
+    )
+
     # Carry the repository-owned SiwaDroid launcher mark into the full upstream
     # runtime APK. Patching only the prototype app resources is not sufficient:
     # this workflow builds vendor/winlator-app as the delivered application.
     project_root = pathlib.Path(__file__).resolve().parents[1]
     launcher_assets = {
-        "app/src/main/res/drawable/ic_launcher_foreground.xml":
+        "branding/android-res/drawable/ic_launcher_foreground.xml":
             "src/main/res/drawable/ic_launcher_foreground.xml",
-        "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml":
+        "branding/android-res/mipmap-anydpi-v26/ic_launcher.xml":
             "src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
-        "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml":
+        "branding/android-res/mipmap-anydpi-v26/ic_launcher_round.xml":
             "src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
-        "app/src/main/res/values/colors.xml":
+        "branding/android-res/values/colors.xml":
             "src/main/res/values/siwadroid_icon_colors.xml",
     }
     for source_relative, target_relative in launcher_assets.items():
@@ -120,7 +138,7 @@ def main() -> None:
     # Decode the exact repository-owned logo and install it as a bitmap resource.
     # Android adaptive icons use this full artwork as their background; legacy
     # launchers receive density and round-icon variants from the same source.
-    encoded_logo = project_root / "app/src/main/assets/siwadroid-launcher.webp.b64"
+    encoded_logo = project_root / "branding/siwadroid-launcher.webp.b64"
     if not encoded_logo.is_file():
         raise RuntimeError(f"Canonical SiwaDroid launcher artwork is missing: {encoded_logo}")
     try:
@@ -262,7 +280,7 @@ def main() -> None:
                                 .putBoolean("siwadroid_origins_profile_bootstrapped", true)
                                 .apply();
                         Toast.makeText(getContext(),
-                                "Profile ready. Put the licensed game in Download/Assassin's Creed Origins and UbisoftConnectInstaller.exe in Download.",
+                                "Profile ready. Put the licensed game in Download/Assassin's Creed Origins and ",
                                 Toast.LENGTH_LONG).show();
                         ((MainActivity)getActivity()).showFragment(new ShortcutsFragment());
                     } else {
@@ -287,7 +305,7 @@ def main() -> None:
         if (!desktop.isDirectory() && !desktop.mkdirs()) return;
         File shortcut = new File(desktop, "Assassin's Creed Origins.desktop");
         String gamePath = StringUtils.escapeDOSPath(
-                "D:\\\\Assassin's Creed Origins\\\\ACOrigins.exe");
+                "D:\\\\ACOrigins\\\\Assassin's Creed Origins\\\\ACOrigins.exe");
         String contents = "[Desktop Entry]\\n"
                 + "Name=Assassin's Creed Origins\\n"
                 + "Exec=wine " + gamePath + "\\n"
@@ -298,13 +316,10 @@ def main() -> None:
                 + "screenSize=960x540\\n";
         FileUtils.writeString(shortcut, contents);
 
-        File installerShortcut = new File(desktop, "Install Ubisoft Connect.desktop");
-        String installerPath = StringUtils.escapeDOSPath("D:\\\\UbisoftConnectInstaller.exe");
-        String installerContents = "[Desktop Entry]\\n"
-                + "Name=Install Ubisoft Connect\\n"
-                + "Exec=wine " + installerPath + "\\n"
-                + "Type=Application\\n";
-        FileUtils.writeString(installerShortcut, installerContents);
+        // Remove the obsolete installer entry from profiles created by previous builds.
+        File obsoleteInstallerShortcut = new File(desktop, "Install Ubisoft Connect.desktop");
+        if (obsoleteInstallerShortcut.exists()) obsoleteInstallerShortcut.delete();
+
     }
 
 """
@@ -346,7 +361,7 @@ def main() -> None:
     fragment.write_text(source, encoding="utf-8")
 
     print("Prepared SiwaDroid engine from pinned Winlator source.")
-    print("Package: com.siwadroid | Version: 1.0.0-alpha.1 | Default game profile: Origins")
+    print("Package: com.siwadroid | Version: 1.0.0-alpha.2 | Default game profile: Origins")
 
 
 if __name__ == "__main__":
