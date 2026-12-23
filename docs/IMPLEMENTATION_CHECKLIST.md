@@ -22,7 +22,7 @@ Status labels describe repository/CI evidence only. Device items remain open unt
 - [x] Delete an obsolete installer shortcut from an existing Origins profile when refreshed.
 - [x] Point the generated game shortcut at the user-reported Downloads folder.
 - [x] Add CI assertions for the fragment-free launcher branch, RootFS bootstrap, Origins profile and touch profile.
-- [ ] Confirm a successful alpha.4 CI build.
+- [x] Confirm a successful alpha.5 CI build and verify its artifact digest.
 - [ ] Retest install/update and direct game launch on the reference phone.
 
 ## Game installation
@@ -70,4 +70,4 @@ Status labels describe repository/CI evidence only. Device items remain open unt
 
 ## Current status
 
-The previously verified alpha.3 artifact was package-verified but not tested on the phone. The first device report exposed a fragment-container crash. The source now separates launcher mode from upstream fragment restoration while retaining RootFS installation; creates the Origins container and touch profile; validates game archives; and launches directly into the X-server session. Alpha.4 CI and every device acceptance gate remain pending.
+The alpha.5 ARM64 artifact passed CI compilation, package identity, signing, alignment, runtime asset and launcher checks. The reported fragment-container crash is addressed by bypassing upstream fragment restoration only in launcher mode while retaining RootFS installation. The launcher creates the Origins container and touch profile, validates the executable and game archives, and launches directly into the X-server session. Android Back from the touch editor returns to the launcher. Device acceptance remains open: no POCO runtime, graphics, game boot, input, audio, save or sustained-session test has been performed.
