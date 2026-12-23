@@ -262,13 +262,13 @@ public final class MainActivity extends Activity {
         left.setMargins(dp(18), 0, dp(18), dp(18));
         preview.addView(movement, left);
         makeDraggableElement(preview, movement, "move_stick");
-        movement.setListener((x, y, active) -> gameInputBridge.axis("move", x, y));
+        movement.setListener((x, y, pressed) -> gameInputBridge.axis("move", x, y));
         FrameLayout.LayoutParams cam = new FrameLayout.LayoutParams(dp(104 * controlScale / 100),
                 dp(104 * controlScale / 100), Gravity.TOP | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         cam.setMargins(dp(18), dp(18), dp(18), 0);
         preview.addView(camera, cam);
         makeDraggableElement(preview, camera, "camera_stick");
-        camera.setListener((x, y, active) -> gameInputBridge.axis("camera", x, y));
+        camera.setListener((x, y, pressed) -> gameInputBridge.axis("camera", x, y));
         FrameLayout.LayoutParams act = new FrameLayout.LayoutParams(dp(64 * controlScale / 100),
                 dp(64 * controlScale / 100), Gravity.BOTTOM | (leftHanded ? Gravity.LEFT : Gravity.RIGHT));
         act.setMargins(dp(18), 0, dp(18), dp(22));
