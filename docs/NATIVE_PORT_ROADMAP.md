@@ -40,7 +40,7 @@ Tasks:
 2. Identify archive/index variants actually present in that installation: .forge, .data, resource indexes, compressed payloads and dependencies.
 3. Select a tiny representative corpus: one static mesh, one material/texture, one skeleton, one animation, one audio asset, and one small world/terrain-related resource if available.
 4. Inspect the selected resources with existing community tools as external references. Record exactly which tool/version/export path was used and the resulting format.
-5. Review licences and reuse restrictions before incorporating any tool, library or source code. Blacksmith's public README describes asset viewing/extraction/conversion and says later source versions are no longer published openly; AnvilToolkit lists Origins support for selected .forge/.data operations. Neither should be treated as a runtime engine or a guarantee that every asset type is supported.
+5. Review licences and reuse restrictions before incorporating any tool, library or source code. Blacksmith's public README describes asset viewing/extraction/conversion, identifies an MIT licence, and says later source versions are no longer published openly. AnvilToolkit lists Origins support for selected .forge/.data operations, but its current Nexus permissions prohibit modification, conversion, redistribution and use of its assets. Treat AnvilToolkit as a capability reference only unless the author grants additional written permission. Neither tool is a runtime engine or a guarantee that every asset type is supported.
 6. Produce an asset support matrix: format, version, compression, dependencies, current tool support, conversion result, parser confidence and test fixture hash.
 7. Identify legal boundaries. No leaked Ubisoft source, DRM circumvention, account bypass or redistribution of commercial assets. If an asset cannot be lawfully accessed, stop that workstream.
 
@@ -207,4 +207,5 @@ This plan describes a clean-room reimplementation, not access to Ubisoft's origi
 - Android Vulkan native engine guidance: https://developer.android.com/games/develop/vulkan/native-engine-support
 - Android GPU Inspector: https://developer.android.com/agi
 - AnvilToolkit Origins support description: https://www.nexusmods.com/assassinscreedorigins/mods/238
-- Blacksmith feature and licence description: https://github.com/theawesomecoder61/Blacksmith
+- Blacksmith feature and licence/source availability description: https://github.com/theawesomecoder61/Blacksmith
+- AnvilToolkit current version and permissions: https://www.nexusmods.com/site/mods/455
