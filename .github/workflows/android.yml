@@ -71,12 +71,14 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            entry="lib/${abi}/libsiwadroid_vulkan.so"
-            unzip -Z1 "$APK" | grep -Fxq "$entry" || {
-              echo "::error::Missing native library: $entry"
-              exit 1
-            }
-            echo "Verified $entry"
+            for library in libsiwadroid_vulkan.so libzstd-jni-1.5.6-10.so; do
+              entry="lib/${abi}/${library}"
+              unzip -Z1 "$APK" | grep -Fxq "$entry" || {
+                echo "::error::Missing native library: $entry"
+                exit 1
+              }
+              echo "Verified $entry"
+            done
           done
 
       - name: Upload APK
