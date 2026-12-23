@@ -27,6 +27,12 @@ This repository contains an Android application, native Vulkan capability diagno
 
 A compatibility layer is not a native port. Performance and compatibility vary by device and must be measured on real hardware. Supporting an Android ABI does not guarantee that a specific PC game will run on that device.
 
+## Compatibility-layer scope
+
+SiwaDroid is an Android-native Windows compatibility and execution layer, not a traditional full-system PC emulator. The intended research direction is CPU instruction translation, Windows API compatibility, and graphics API translation while using the Android host kernel and GPU driver. These components are not integrated yet.
+
+The Vulkan preflight report checks baseline API, queue, extension and format capabilities. A passing result is only an initial hardware screen; it does not certify DXVK compatibility or prove that a game will render. Actual device creation, Android surface presentation, shader execution, and sustained rendering still require separate runtime tests.
+
 ## Legal and repository boundaries
 
 Only original project code, documentation, build configuration, and properly licensed upstream references belong here. Do not commit commercial game files, copyrighted assets, cracks, DRM-bypass components, or third-party binaries without appropriate rights.
