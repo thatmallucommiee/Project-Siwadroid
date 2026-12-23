@@ -120,9 +120,9 @@ def main() -> None:
                  'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"',
                  "round launcher icon resource")
 
-    # Upstream native renderers use the old app id in private socket/cache paths.
-    # These constants must follow the rebadged package id or Vortek/Gladio try to
-    # connect to /data/data/com.winlator instead of SiwaDroid's app-private root.
+    # Update native cache/Vortek path constants to the rebadged app ID.
+    # X11 socket creation is performed by Java's UnixSocketConfig; the legacy
+    # gladio.h X11_SERVER_PATH macro is unused in this pinned upstream source.
     native_path_patches = {
         "src/main/cpp/winlator/include/winlator.h": [
             ('/data/data/com.winlator/cache', '/data/data/com.siwadroid/cache'),
@@ -130,10 +130,6 @@ def main() -> None:
         "src/main/cpp/vortekrenderer/include/vortek.h": [
             ('/data/data/com.winlator/files/rootfs/tmp/.vortek/V0',
              '/data/data/com.siwadroid/files/rootfs/tmp/.vortek/V0'),
-        ],
-        "src/main/cpp/gladiorenderer/include/gladio.h": [
-            ('/data/data/com.winlator/files/rootfs/tmp/.X11-unix/X0',
-             '/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0'),
         ],
     }
     for relative_path, replacements in native_path_patches.items():
