@@ -109,6 +109,7 @@ def main() -> None:
         "import android.os.Handler;",
         "import android.os.Looper;",
         "import android.widget.Toast;",
+        "import androidx.preference.PreferenceManager;",
         "import com.winlator.box64.Box64Preset;",
         "import com.winlator.container.DXWrappers;",
         "import com.winlator.container.GraphicsDrivers;",
@@ -158,9 +159,12 @@ def main() -> None:
                     if (container != null) {
                         createOriginsShortcut(container);
                         loadContainersList();
+                        PreferenceManager.getDefaultSharedPreferences(getContext())
+                                .edit().putBoolean("show_shortcuts_first", true).apply();
                         Toast.makeText(getContext(),
                                 "Origins profile ready. Place your licensed game folder in Download/Assassin's Creed Origins.",
                                 Toast.LENGTH_LONG).show();
+                        ((MainActivity)getActivity()).showFragment(new ShortcutsFragment());
                     } else {
                         emptyTextView.setText("Could not create the Origins profile. Use + to retry.");
                     }
