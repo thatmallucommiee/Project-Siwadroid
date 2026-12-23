@@ -5,6 +5,7 @@ find_library(log-lib log)
 find_library(android-lib android)
 find_library(vulkan-lib vulkan)
 find_program(GLSLANG_VALIDATOR NAMES glslangValidator REQUIRED)
+find_program(SPIRV_VALIDATOR NAMES spirv-val REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 set(SHADER_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/main/shaders)
@@ -20,6 +21,8 @@ add_custom_command(
             -o ${VERTEX_SPV} ${SHADER_SOURCE_DIR}/scene.vert
     COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.0 -S frag
             -o ${FRAGMENT_SPV} ${SHADER_SOURCE_DIR}/scene.frag
+    COMMAND ${SPIRV_VALIDATOR} --target-env vulkan1.0 ${VERTEX_SPV}
+    COMMAND ${SPIRV_VALIDATOR} --target-env vulkan1.0 ${FRAGMENT_SPV}
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/src/main/cpp/embed_spirv.py
             --vertex ${VERTEX_SPV} --fragment ${FRAGMENT_SPV} --output ${SHADER_HEADER}
     DEPENDS
