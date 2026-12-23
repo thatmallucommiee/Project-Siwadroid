@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.content.Intent;
 import android.net.Uri;
 import android.view.KeyEvent;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -190,6 +191,9 @@ public final class MainActivity extends Activity {
         addSection(root, "RUNTIME STATUS", "ARM64 host: detected\nVulkan renderer: implemented and device-tested\n"
                 + "x86-64 translation: NOT INTEGRATED\nWine / Windows APIs: NOT INTEGRATED\n"
                 + "Direct3D translation: NOT INTEGRATED\nGame execution: NOT AVAILABLE");
+        Button library = actionButton("OPEN GAME LIBRARY");
+        root.addView(library, matchWrap());
+        library.setOnClickListener(v -> showLibrary());
         Button diagnostics = actionButton("OPEN DEVICE DIAGNOSTICS");
         root.addView(diagnostics, matchWrap());
         diagnostics.setOnClickListener(v -> showDevice());
@@ -443,7 +447,9 @@ public final class MainActivity extends Activity {
                 if (user) callback.changed(progress + min);
             }
             @Override public void onStartTrackingTouch(SeekBar bar) { }
-            @Override public void onStopTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                if (label.equals("BUTTON SIZE") || label.equals("BUTTON OPACITY")) showControls();
+            }
         });
     }
 
@@ -562,6 +568,7 @@ public final class MainActivity extends Activity {
         addSection(root, "DEVICE PROFILE", Build.MANUFACTURER + " " + Build.MODEL
                 + "\nAndroid " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT
                 + ")\nABIs: " + join(Build.SUPPORTED_ABIS));
+        addSection(root, "PHYSICAL CONTROLLERS", connectedGamepadsReport());
         diagnosticsStatus = body("Scanning Vulkan device, extensions, features and memory limits...");
         root.addView(diagnosticsStatus);
         refreshButton = actionButton("REFRESH VULKAN DIAGNOSTICS");
@@ -663,6 +670,22 @@ public final class MainActivity extends Activity {
         StringBuilder b = new StringBuilder();
         for (String value : values) { if (b.length() > 0) b.append(", "); b.append(value); }
         return b.toString();
+    }
+
+    private String connectedGamepadsReport() {
+        StringBuilder report = new StringBuilder();
+        int count = 0;
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (!AndroidController.isGamepad(device)) continue;
+            if (count++ > 0) report.append("\\n");
+            report.append(device.getName())
+                    .append("  /  vendor 0x").append(Integer.toHexString(device.getVendorId()))
+                    .append("  /  product 0x").append(Integer.toHexString(device.getProductId()));
+        }
+        if (count == 0) return "No gamepad detected. Bluetooth and USB controllers are supported by the Android input mapper.";
+        return count + " controller(s) detected\\n" + report
+                + "\\nInput is currently reported by SiwaDroid but is not yet forwarded to a Windows game.";
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
