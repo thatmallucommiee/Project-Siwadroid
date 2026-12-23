@@ -27,6 +27,8 @@ public final class RuntimeStatus {
                 new File(rootfs, "usr/bin/box64"),
                 new File(rootfs, "usr/local/bin/box64"));
         File wine = firstExisting(
+                new File(rootfs, "opt/wine/bin/wine64"),
+                new File(rootfs, "opt/wine/bin/wine"),
                 new File(rootfs, "usr/bin/wine64"),
                 new File(rootfs, "usr/bin/wine"));
         File proot = firstExisting(
