@@ -98,8 +98,10 @@ def main() -> None:
     # A basename-only path made the upstream helper call substring(0, -1).
     replace_once(
         file_utils,
+        "        path = StringUtils.removeEndSlash(path);\\n"
         "        int index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\\\'));\\n"
         "        return path.substring(0, index);",
+        "        path = StringUtils.removeEndSlash(path);\\n"
         "        int index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\\\'));\\n"
         '        return index < 0 ? "" : path.substring(0, index);',
         "basename-only executable path",
