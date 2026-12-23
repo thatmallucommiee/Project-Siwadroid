@@ -78,7 +78,7 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [x] CI run #89 passed JVM tests, APK compilation, and native-library checks for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
 - [x] CI run #119 passed JVM tests, APK compilation, and checks for both `libsiwadroid_vulkan.so` and `libzstd-jni-1.5.6-10.so` in all three APK ABIs.
 - [x] Build app version `0.9.0-beta.2` with versionCode `10`.
-- [x] Build and sign the integrated ARM64 engine APK; CI run #34 passed package identity, v2 signing, native library, runtime asset, socket-path and ZIP-alignment checks. Artifact ID `17656098446`; ZIP SHA-256 `3be8d808d24b7d0521c6becc54ef81c97e4b5b6aa3cdd611ad800668250f9d17`.
+- [x] Build and sign the integrated ARM64 engine APK; CI run #36 passed package identity, v2 signing, native library, runtime asset, socket-path and ZIP-alignment checks. Artifact ID `17658800201`; ZIP SHA-256 `4602091a996f04fd1ce6f4672ad385f72b1e83073c3f2b498bb17bc836e999c2`.
 - [ ] Install and smoke-test the latest APK on the reference Android device.
 
 ## Current status

@@ -54,11 +54,11 @@ A successful workflow is a source integration and packaging result only. It does
 
 ## Latest CI build evidence
 
-Full-engine workflow run #34 passed on commit `9e70b163c965fbcd24c1f217342b502a7ca156b5` on 2026-12-23:
+Full-engine workflow run #36 passed on commit `acd1e4326746d34ed320147140ea86a6b191693c` on 2026-12-23:
 
 - Artifact: `SiwaDroid-1.0.0-alpha.1-arm64-apk` (artifact ID `17656098446`).
 - Artifact ZIP size: 156,956,719 bytes.
-- Artifact ZIP SHA-256: `3be8d808d24b7d0521c6becc54ef81c97e4b5b6aa3cdd611ad800668250f9d17`.
+- Artifact ZIP SHA-256: `4602091a996f04fd1ce6f4672ad385f72b1e83073c3f2b498bb17bc836e999c2`.
 - Embedded APK size: 157,890,523 bytes.
 - Embedded APK SHA-256: `8e89d998dff638fc25686b7a82a492cd9dc35b7cc31acc5bb30939024bbf63ff`.
 - Verification: package `com.siwadroid`, version `1.0.0-alpha.1`, v2 APK signature, ZIP alignment, ARM64 renderer libraries, rootfs/Box64/Vortek/DXVK assets, Java Vortek/X11 socket paths and SiwaDroid adaptive launcher resources all passed.
