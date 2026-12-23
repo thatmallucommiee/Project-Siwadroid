@@ -106,7 +106,7 @@ jobs:
           done
           require_native_string libwinlator.so "/data/data/com.siwadroid/cache"
           require_native_string libvortekrenderer.so "/data/data/com.siwadroid/cache"
-          require_native_string libgladiorenderer.so "/data/data/com.siwadroid/cache"
+          require_native_string libgladiorenderer.so "/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0"
           require_dex_string() {
             local expected="$1"
             unzip -p "$APK" classes.dex | strings | grep -F "$expected" >/dev/null || {
