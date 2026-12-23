@@ -69,6 +69,7 @@ jobs:
           grep -Fq 'public final class OriginsActivity extends MainActivity' vendor/winlator-app/app/src/main/java/com/winlator/OriginsActivity.java
           grep -Fq 'Creating the Origins runtime profile...' vendor/winlator-app/app/src/main/java/com/winlator/OriginsActivity.java
           grep -Fq 'ensureOriginsControlsProfile' vendor/winlator-app/app/src/main/java/com/winlator/OriginsActivity.java
+          grep -Fq 'if (editInputControls) {' vendor/winlator-app/app/src/main/java/com/winlator/MainActivity.java
           grep -Fq 'android.permission.MANAGE_EXTERNAL_STORAGE' vendor/winlator-app/app/src/main/AndroidManifest.xml
           grep -Fq 'String controlsProfile = container.getExtra("controlsProfile")' vendor/winlator-app/app/src/main/java/com/winlator/XServerDisplayActivity.java
           grep -Fq 'ensureOriginsControlsProfile' vendor/winlator-app/app/src/main/java/com/winlator/ContainersFragment.java
@@ -96,7 +97,7 @@ jobs:
           test -s "$APK"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           BADGING="$("$AAPT" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='com.siwadroid' versionCode='14'"
+          echo "$BADGING" | grep -F "package: name='com.siwadroid' versionCode='15'"
           echo "$BADGING" | grep -F "application-label:'SiwaDroid'"
           echo "$BADGING" | grep -F "launchable-activity: name='com.winlator.OriginsActivity'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
@@ -166,7 +167,7 @@ jobs:
       - name: Upload SiwaDroid playable-runtime APK
         uses: actions/upload-artifact@v4
         with:
-          name: SiwaDroid-1.0.0-alpha.4-arm64-apk
+          name: SiwaDroid-1.0.0-alpha.5-arm64-apk
           path: vendor/winlator-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 90
