@@ -4,6 +4,8 @@
 
 SiwaDroid is a single-game Android APK for Assassin's Creed Origins. It should behave like a mobile game launcher and runtime, not a general-purpose Windows compatibility desktop.
 
+The mandatory execution requirement is native ARM64 Android gameplay: no Winlator, Wine, Box64, Proton, FEX, QEMU, Windows compatibility layer or remote streaming. The alpha.5 compatibility build is legacy research only and is not the implementation base.
+
 The intended interaction is:
 
 1. Open SiwaDroid.
@@ -17,9 +19,9 @@ There should be no visible generic desktop, general container manager, unrelated
 
 ## Technical boundary
 
-Origins is a Windows PC game. A dedicated APK still needs a compatibility execution stack unless the game is independently ported/rebuilt for Android. The present experimental path uses an upstream Android compatibility engine containing Box64, Wine, graphics translation and guest audio/input components.
+Origins is a Windows PC game built on Ubisoft's proprietary AnvilNext 2.0 engine. No public engine source or official Android porting SDK has been identified. A native port therefore requires an independent clean-room engine/runtime implementation, native ARM64 gameplay systems and a validated asset pipeline. It is not possible to make the Windows executable native by changing its launcher or graphics backend.
 
-The intended product removes the upstream launcher and desktop from the user experience. It does not claim that the compatibility technology has been independently reimplemented. Replacing individual runtime components is a separate engineering decision requiring compatibility tests, not a branding exercise.
+The proposed architecture is in docs/NATIVE_ANDROID_PORT_ARCHITECTURE.md. It uses Kotlin for Android platform integration, C++20/NDK for the engine, Vulkan for Mali rendering, JNI at the app/engine boundary, and separate offline asset research/conversion tools. All game behavior must execute as native code.
 
 The app must not ship game files or bypass DRM, account authentication or ownership checks.
 
@@ -32,14 +34,16 @@ The app must not ship game files or bypass DRM, account authentication or owners
 - The old profile generator also created an unrelated installer shortcut. It is removed; previously created copies are deleted when the profile is refreshed.
 - The user's reported game folder is `Download/ACOrigins/Assassins Creed Origins`, not the older hard-coded path.
 
-## What stays
+## Native architecture to build
 
-- Pinned compatibility engine source and reproducible build workflow.
-- Box64, Wine, Vortek, Gladio, DXVK, audio and guest-input components required by the Windows game.
-- Origins profile creation and low-resolution initial configuration.
-- SiwaDroid logo and adaptive icon resources.
-- Reusable input bridge, Android controller mapper, virtual joystick view and SAF game-folder scanner under `android-shell/`.
-- Third-party licences/notices and runtime component inventory.
+- Kotlin Android shell and lifecycle/storage/input integration.
+- C++20 Android NDK engine host and JNI boundary.
+- Native Vulkan renderer targeting Mali-G615.
+- Independent read-only Origins asset inventory, archive research, parsers and conversion tools.
+- Native resource streaming, scene, animation, physics, audio, gameplay and save systems.
+- Automated dependency checks that reject compatibility runtimes from the native APK.
+
+The alpha.5 compatibility engine, Box64, Wine, Vortek/Gladio guest bridge and DXVK remain legacy research only. They are not native-port dependencies.
 
 ## What was removed
 
@@ -51,6 +55,59 @@ The app must not ship game files or bypass DRM, account authentication or owners
 - The obsolete installer shortcut generator. The cleanup also removes that shortcut from an existing Origins profile.
 
 ## Implementation sequence
+
+### Milestone 0 — Establish the native-only project boundary
+
+- Keep alpha.5 as a clearly labelled legacy artifact.
+- Create a clean Android/Kotlin + NDK/C++20 + Vulkan project independent of the old engine.
+- Add a dependency/package scan that rejects Wine, Box64, Winlator, Proton, FEX, QEMU and a Linux rootfs.
+
+**Exit gate:** native ARM64 APK builds without any Windows compatibility runtime.
+
+### Milestone 1 — Native Vulkan platform and renderer
+
+- Create the Android Vulkan surface, device and swapchain.
+- Render clear, triangle, textured mesh and test scene.
+- Add frame-time, CPU, memory and GPU telemetry where supported.
+- Validate on Mali-G615.
+
+**Exit gate:** repeatable native Vulkan test scene on the POCO X7.
+
+### Milestone 2 — Origins asset format research
+
+- Inventory the user's own game data and record hashes.
+- Research archive/index/resource formats and compression using test fixtures.
+- Implement parsers only for understood formats, with unit tests and malformed-file handling.
+- Convert one mesh, texture and audio asset to documented intermediate formats.
+
+**Exit gate:** one verified asset renders through SiwaDroid's native renderer.
+
+### Milestone 3 — Native scene and animation
+
+- Implement resource model, mesh/material import, skeletons and animation.
+- Add transforms, camera, collision and small-world streaming.
+
+**Exit gate:** a native animated character in a representative test scene.
+
+### Milestone 4 — Gameplay reconstruction
+
+- Reimplement character movement, traversal, combat/stealth primitives, NPC behavior, interactions and save/load.
+
+**Exit gate:** coherent native playable vertical slice.
+
+### Milestone 5 — Origins content expansion
+
+- Expand asset coverage, world streaming, mission/progression/UI/audio systems and device optimization.
+
+**Exit gate:** documented feature parity matrix; no unimplemented systems presented as complete.
+
+### Milestone 6 — Release qualification
+
+- Legal, performance, thermal, storage, input, audio and long-session acceptance on device.
+
+**Exit gate:** only features that pass reproducible device tests are released.
+
+### Legacy milestone — Compatibility prototype (not the target architecture)
 
 ### Milestone 1 — Stabilise the current engine hand-off
 
