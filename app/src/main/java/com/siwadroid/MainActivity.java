@@ -188,9 +188,8 @@ public final class MainActivity extends Activity {
         addSection(root, "CURRENT DEVICE", Build.MANUFACTURER + " " + Build.MODEL
                 + "\nAndroid " + Build.VERSION.RELEASE + " / API " + Build.VERSION.SDK_INT
                 + "\nABI: " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown"));
-        addSection(root, "RUNTIME STATUS", "ARM64 host: detected\nVulkan renderer: implemented and device-tested\n"
-                + "x86-64 translation: NOT INTEGRATED\nWine / Windows APIs: NOT INTEGRATED\n"
-                + "Direct3D translation: NOT INTEGRATED\nGame execution: NOT AVAILABLE");
+        addSection(root, "RUNTIME COMPONENT READINESS", RuntimeStatus.report(this));
+        addSection(root, "GAME STATUS", "Origins launch: unavailable until the Linux runtime, Box64, Wine and graphics backend are installed and validated.");
         Button library = actionButton("OPEN GAME LIBRARY");
         root.addView(library, matchWrap());
         library.setOnClickListener(v -> showLibrary());
@@ -483,7 +482,8 @@ public final class MainActivity extends Activity {
             prefs.edit().remove("game_folder_uri").remove("game_executable_uri").apply();
             showLibrary();
         });
-        addSection(root, "LAUNCH STATUS", "Executable discovery is not game execution. Box64, Wine and a compatible graphics backend are not yet integrated.");
+        addSection(root, "RUNTIME COMPONENT READINESS", RuntimeStatus.report(this));
+        addSection(root, "LAUNCH STATUS", "Executable discovery is not game execution. A complete runtime and working graphics translation path are still required.");
         if (selectedGameFolder != null) scanSelectedGameFolder();
     }
 
