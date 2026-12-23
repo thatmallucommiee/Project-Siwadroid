@@ -1,86 +1,69 @@
 # SiwaDroid implementation checklist
 
-Last updated: 2026-12-23
+Status labels describe repository/CI evidence only. Device items remain open until tested on the POCO X7 5G.
 
-This checklist distinguishes source/CI work from device-level runtime validation. A checked item means the corresponding repository state or CI evidence has been inspected; it does not imply that the Windows game runs.
+## Product and repository direction
 
-## Android host and diagnostics
+- [x] Define SiwaDroid as a dedicated Assassin's Creed Origins Android APK.
+- [x] Keep the pinned compatibility-engine build workflow.
+- [x] Preserve canonical launcher artwork and legal notices.
+- [x] Retain reusable touch, controller, game-input and SAF scanner primitives.
+- [x] Remove the obsolete generic dashboard app module and its competing CI build.
+- [x] Remove the standalone Vulkan cube test renderer and shaders.
+- [x] Remove the incomplete duplicate rootfs/Box64 bootstrap installer.
+- [ ] Replace the visible upstream app shell with the SiwaDroid-owned Origins-only interface.
+- [ ] Keep runtime display/session activities internal to the Origins app flow.
 
-- [x] Home, Library, Controls, Settings and Device pages.
-- [x] Android device, ABI, memory and Vulkan diagnostics.
-- [x] Native Vulkan surface presentation and 3D draw test.
-- [x] Game-folder picker and bounded discovery of a user-provided `ACOrigins.exe`.
-- [x] Touch movement/camera controls and contextual action layouts.
-- [x] Android USB/Bluetooth controller event mapping into the app input contract.
-- [x] Wire the upstream Android touch/gamepad controls into the X server / Windows guest input path.
-- [ ] Verify those controls in actual Origins gameplay on the reference phone.
+## Launch stability
 
-## Base Linux and Box64 bootstrap
+- [x] Trace the reported `StringIndexOutOfBoundsException` to `FileUtils.getDirname()`.
+- [x] Add basename-only path handling and safe Wine command construction to the patcher.
+- [x] Remove creation of the obsolete installer shortcut.
+- [x] Delete an obsolete installer shortcut from an existing Origins profile when refreshed.
+- [x] Point the generated game shortcut at the user-reported Downloads folder.
+- [ ] Verify the new patch with a successful CI build.
+- [ ] Retest install/update and direct game launch on the reference phone.
 
-- [x] Pin Winlator app source to commit `94a5a4ee02a775705d421fa45f05110baf4bcf0d`.
-- [x] Pin rootfs, Box64 0.4.4 and Box64 configuration by exact file size and Git blob SHA-1.
-- [x] Add Commons Compress and zstd-jni dependencies.
-- [x] Add explicit ARM64-only install guard.
-- [x] Add HTTPS download, partial-file cleanup and checksum validation.
-- [x] Add bounded tar/Zstandard extraction, path checks, symlink and hardlink handling, and permission-bit sanitization.
-- [x] Add staging directory, previous-runtime backup and activation rollback path.
-- [x] Preserve existing `/home` user data and `/opt/installed-wine` payloads during a base-rootfs repair; unit-test copy and path-containment behavior.
-- [x] Wire an explicit Library-page install/repair action with progress reporting.
-- [x] Pass JVM tests for the latest installer code and complete CI run #119.
-- [ ] Validate the exact rootfs/Box64 extraction and first process launch on an ARM64 Android device.
-- [ ] Add a glibc shell smoke test and execute an x86-64 Linux test program through Box64.
-- [ ] Validate update/repair preserves user home and an installed Wine payload on-device.
-- [ ] Add appropriate Box64/Box86 or native-execution runtime paths for non-ARM64 Android host ABIs; the current pinned bootstrap is ARM64-only.
+## Game installation
 
-## Windows execution and device integration
+- [x] Keep bounded SAF executable discovery code.
+- [ ] Add persistent SAF permission and robust required-file validation.
+- [ ] Resolve SAF folder access to a stable runtime-visible path.
+- [ ] Verify game data layout, file access and available storage before launch.
+- [ ] Keep game content out of the APK and repository.
 
-- [x] Use the upstream Android process launcher and Box64 execution path; a separate PRoot layer is not part of this engine.
-- [x] Integrate the upstream Wine runtime and Windows API launch path.
-- [x] Integrate Vortek Vulkan and Gladio OpenGL guest-renderer bridges.
-- [x] Integrate the upstream DXVK 2.4.1 Direct3D 11 wrapper.
-- [x] Integrate upstream ALSA/PulseAudio audio plumbing.
-- [x] Integrate upstream touch/gamepad input controls.
-- [ ] Verify a guest Linux shell and Windows console/GUI smoke test on the phone.
-- [ ] Verify Vortek creates a Vulkan device on Mali-G615 and a D3D11 sample renders through DXVK.
-- [ ] Measure audio latency/underruns and verify guest input, focus, suspend/resume and cleanup during gameplay.
+## Runtime and graphics
 
-## Full compatibility-engine integration
+- [x] Pin the engine source commit.
+- [x] Build ARM64 with Box64/Wine/Vortek/Gladio/DXVK/audio/input components.
+- [x] Configure an initial 960×540 Origins profile.
+- [ ] Complete first-run rootfs setup on device.
+- [ ] Run a 64-bit Linux test process through Box64.
+- [ ] Launch Wine console and GUI smoke applications.
+- [ ] Create a Vortek Vulkan device on Mali-G615.
+- [ ] Render a D3D11 sample through DXVK.
+- [ ] Verify Origins reaches the title menu and gameplay.
 
-- [x] Pin upstream Winlator Android engine source to commit `94a5a4ee02a775705d421fa45f05110baf4bcf0d`.
-- [x] Add reproducible patch script for SiwaDroid package identity and signing.
-- [x] Configure Mali default graphics path to upstream Vortek + Gladio and DXVK wrapper.
-- [x] Generate the first-run Origins container, Origins shortcut and official Ubisoft Connect installer shortcut.
-- [x] Limit automatic navigation to the new Origins shortcut page to first-time profile setup; preserve later user navigation.
-- [x] Repair Origins shortcuts and open the Shortcuts page when a matching profile already exists.
-- [x] Add an ARM64 CI workflow that clones, patches and builds the full engine.
-- [x] Pass full engine build and runtime-asset verification in CI run #34 (commit `9e70b163`): package ID, v2 signature, ZIP alignment, ARM64 native libraries, Java IPC socket paths, Box64/rootfs/DXVK assets and adaptive launcher branding.
-- [ ] Install the full-engine APK on the POCO X7 5G and complete first-launch setup.
-- [ ] Verify rootfs first-run patching and Wine-prefix initialization.
-- [ ] Verify Box64 + Wine by running a Windows smoke-test application.
-- [ ] Verify Vortek creates an Android Vulkan device on Mali-G615.
-- [ ] Verify DXVK with a D3D11 sample, then Origins.
-- [ ] Verify game input, audio, cutscenes, saves, stability and sustained performance.
+## Mobile interaction and telemetry
 
-## Assassin's Creed Origins acceptance
+- [x] Retain reusable virtual joystick and gamepad mapping primitives.
+- [ ] Connect touch controls to the guest input pipeline.
+- [ ] Add Origins movement, camera and action layouts.
+- [ ] Add draggable controls, scale, opacity and handedness.
+- [ ] Verify Bluetooth/USB controllers and input focus.
+- [ ] Add measured FPS/frame-time, memory and thermal telemetry.
+- [ ] Ensure all exposed graphics settings actually affect the runtime.
+- [ ] Verify audio, pause/resume, rotation lock and crash recovery.
 
-- [ ] Validate a user-owned licensed game installation and required files.
-- [ ] Launch `ACOrigins.exe` through the integrated Wine/Box64 runtime without DRM bypass.
-- [ ] Reach the title menu.
-- [ ] Load gameplay and verify graphics, controls and sound.
-- [ ] Verify save creation and reload.
-- [ ] Complete a sustained session without fatal crashes, uncontrolled memory growth or thermal shutdown.
+## Release acceptance
 
-## Release and legal checks
-
-- [x] Document the execution architecture and current non-launchable status.
-- [x] Add third-party licence texts/notices for the Winlator app source, Box64, Commons Compress and zstd-jni/Zstandard.
-- [ ] Audit package-level licences/notices inside the Linux rootfs before mirroring or redistributing that payload.
-- [x] CI run #89 passed JVM tests, APK compilation, and native-library checks for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
-- [x] CI run #119 passed JVM tests, APK compilation, and checks for both `libsiwadroid_vulkan.so` and `libzstd-jni-1.5.6-10.so` in all three APK ABIs.
-- [x] Build app version `0.9.0-beta.2` with versionCode `10`.
-- [x] Build and sign the integrated ARM64 engine APK; CI run #36 passed package identity, v2 signing, native library, runtime asset, socket-path and ZIP-alignment checks. Artifact ID `17658800201`; ZIP SHA-256 `4602091a996f04fd1ce6f4672ad385f72b1e83073c3f2b498bb17bc836e999c2`.
-- [ ] Install and smoke-test the latest APK on the reference Android device.
+- [ ] Confirm game ownership/activation requirements are respected.
+- [ ] Reach title menu with a user-owned game installation.
+- [ ] Complete gameplay, touch, controller, audio and cutscene checks.
+- [ ] Create and reload a save.
+- [ ] Complete a sustained session without fatal crash, uncontrolled memory growth or thermal shutdown.
+- [ ] Produce a documented release build only after all acceptance gates pass.
 
 ## Current status
 
-The project has an earlier Android prototype and a reproducible, CI-verified ARM64 integration of the pinned upstream Winlator/Vortek engine. Latest full-engine build #34 passed compilation, signature, alignment and packaging checks; its artifact has been downloaded and integrity-checked. The Origins and Ubisoft Connect shortcuts are generated, and the first-run navigation fix is included. The engine is not yet tested on the POCO X7 5G and is not a playable Origins port. Keep every device/game acceptance item open until runtime setup, guest graphics and the game itself have been executed and tested on the phone.
+The last previously verified full-engine artifact was build #36 (2026-12-23). It was compiled and package-verified but not tested on the phone. The first phone test subsequently exposed the executable-path crash described above. The source patch is now in the repository; it still needs a clean CI run, the dedicated front end, working game import/launch path, guest input integration and on-device acceptance testing.

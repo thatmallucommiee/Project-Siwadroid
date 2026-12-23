@@ -1,92 +1,84 @@
-# SiwaDroid playable engine integration
+# Current Origins compatibility engine
 
-## Pinned engine
+## Current state
 
-The playable-runtime build is based on the Android application source from:
+The full-engine workflow currently checks out the Android compatibility application source from:
 
 - Repository: https://github.com/brunodev85/winlator-app
-- Exact source commit: `94a5a4ee02a775705d421fa45f05110baf4bcf0d`
-- Upstream source licence: GNU LGPL 2.1 (see `licenses/WINLATOR-LGPL-2.1.txt`).
+- Pinned commit: `94a5a4ee02a775705d421fa45f05110baf4bcf0d`
+- Upstream app source licence: LGPL-2.1 (see `licenses/WINLATOR-LGPL-2.1.txt`).
 
-SiwaDroid does not reimplement the Windows compatibility runtime from scratch. The pinned upstream engine provides the Android X server, Box64 0.4.4, Wine 10.10 glibc rootfs, Vortek Vulkan bridge, Gladio OpenGL renderer, audio/input plumbing and Direct3D wrapper manager. The repository stores a deterministic patch script and CI workflow that apply SiwaDroid's package identity and game profile to that exact source revision.
+This is an engineering base, not the intended user experience. The current test APK still exposes the upstream compatibility-app shell. The product plan replaces that visible shell with a SiwaDroid-owned Origins-only Activity while retaining only the runtime services needed to execute the Windows game.
 
-The build is ARM64-only. The earlier prototype's multi-ABI APK was a host diagnostic prototype; it did not provide the Windows runtime for 32-bit ARM or x86-64 Android hosts.
+The current engine provides the Android X server, Box64 0.4.4, Wine 10.10 glibc rootfs, Vortek Vulkan bridge, Gladio OpenGL renderer, audio/input plumbing and Direct3D wrapper support. SiwaDroid applies its own package ID, signing, branding, Origins profile and launch configuration. It does not reimplement Wine or Box64 from scratch and it is not a native Android port of Origins.
 
-The current CI pipeline emits a signed Gradle **debug-variant test APK** for device validation. It is not a production release build.
+## Reference hardware and graphics path
 
-## Mali / Dimensity graphics choice
+- Device: POCO X7 5G
+- SoC: MediaTek Dimensity 7300-Ultra
+- GPU: Mali-G615 MC2
+- RAM: 8 GB
+- Android: 16
+- Host ABI: ARM64
 
-The source's automatic GPU policy selects Vortek for non-Adreno devices and Turnip for Adreno. On the reference Mali-G615 MC2 phone, the Origins profile therefore selects:
-
+Current initial profile:
+- Render target: 960×540.
 - Vulkan bridge: Vortek 3.0.
-- OpenGL path: Gladio 1.2 as the upstream default.
-- D3D11 wrapper: DXVK, with upstream DXVK 2.4.1 for the Vulkan 1.3 driver path.
+- OpenGL path: Gladio 1.2.
+- Direct3D 11 path: DXVK 2.4.1.
 - Box64 preset: PERFORMANCE.
-- Initial guest desktop target: 960×540.
 
-Vortek is not the Android native cube renderer from the earlier prototype. It is an upstream guest-rendering bridge that communicates between the Wine/X server and the Android Vulkan driver. Its presence in the APK only proves that it was packaged; it does not establish that a Vulkan device can be created successfully from the game process on this phone.
+These are configuration selections only. Vortek Vulkan device creation, DXVK rendering and Origins gameplay have not been verified on the phone.
 
-## Origins profile
+## Origins profile and storage
 
-On first startup, once the upstream rootfs installer has completed, the patched Containers page creates a container named **SiwaDroid - Assassin's Creed Origins** if no container exists. It creates a desktop shortcut that expects the executable at:
+The profile is named **SiwaDroid - Assassin's Creed Origins**.
 
-`D:\Assassin's Creed Origins\ACOrigins.exe`
+The game folder reported during device testing is:
 
-The upstream Downloads drive mapping makes that folder correspond to:
+`/storage/emulated/0/Download/ACOrigins/Assassins Creed Origins/`
 
-`/storage/emulated/0/Download/Assassin's Creed Origins/ACOrigins.exe`
+The mapped runtime path is configured as:
 
-Place the complete, legally licensed game installation there, preserving the original directory layout. Ubisoft Connect is also required for PC activation/authentication. Download the official Windows installer from [Ubisoft Connect](https://www.ubisoft.com/en-us/ubisoft-connect/download), save it as `UbisoftConnectInstaller.exe` directly in the Android Downloads folder, then run the **Install Ubisoft Connect** shortcut from SiwaDroid's Shortcuts page and sign in with the Ubisoft account that owns Origins. Once installed and authenticated, run **Assassin's Creed Origins**. The game itself is not included in the APK. This integration does not bypass Denuvo, Ubisoft Connect, or entitlement checks.
+`D:/ACOrigins/Assassins Creed Origins/ACOrigins.exe`
 
-The initial profile is only a launch configuration. It does not prove that game dependencies, Ubisoft Connect, the game renderer, video playback, saves or sustained performance work on the phone.
+The game itself is not included. The app must validate the user's selected installation and resolve the folder into a runtime-accessible path. A Storage Access Framework URI is not automatically a normal Wine filesystem path; that integration remains to be implemented and tested.
 
-## Build and validation
+No installer shortcut is generated by the profile. A shortcut from an older profile is deleted when the profile is refreshed. Game ownership, official activation and any required entitlement checks remain outside SiwaDroid; no DRM or authentication bypass is implemented.
 
-`.github/workflows/playable-runtime.yml` performs these steps:
+## Crash found in first device test
 
-1. Clones the exact upstream source commit.
-2. Runs `tools/prepare_siwadroid_runtime.py` to patch the Android package ID to `com.siwadroid`, install signing configuration, brand the app and create the low-resolution Origins profile.
-3. Builds the upstream ARM64 Android application and native renderers.
-4. Checks package identity and required runtime assets / native libraries.
-5. Uploads the resulting SiwaDroid APK artifact.
+The first phone test opened the compatibility app. Selecting the generated installer shortcut caused:
 
-A successful workflow is a source integration and packaging result only. It does not execute the runtime on the target phone.
+`java.lang.StringIndexOutOfBoundsException: begin 0, end -1`
 
-## Latest CI build evidence
+The stack trace pointed to `FileUtils.getDirname()`, called by `XServerDisplayActivity.getWineStartCommand()`.
 
-Full-engine workflow run #36 passed on commit `acd1e4326746d34ed320147140ea86a6b191693c` on 2026-12-23:
+The pinned helper found the last slash/backslash index and passed it directly to `substring(0, index)`. If a shortcut supplies only a basename, the index is `-1`. The patch now returns an empty parent path in that case, and command construction omits `/dir` when there is no parent. The next CI build must verify the patch before the APK is retested on-device.
 
-- Artifact: `SiwaDroid-1.0.0-alpha.1-arm64-apk` (artifact ID `17656098446`).
-- Artifact ZIP size: 156,956,719 bytes.
-- Artifact ZIP SHA-256: `4602091a996f04fd1ce6f4672ad385f72b1e83073c3f2b498bb17bc836e999c2`.
-- Embedded APK size: 157,890,523 bytes.
-- Embedded APK SHA-256: `8e89d998dff638fc25686b7a82a492cd9dc35b7cc31acc5bb30939024bbf63ff`.
-- Verification: package `com.siwadroid`, version `1.0.0-alpha.1`, v2 APK signature, ZIP alignment, ARM64 renderer libraries, rootfs/Box64/Vortek/DXVK assets, Java Vortek/X11 socket paths and SiwaDroid adaptive launcher resources all passed.
+## Build pipeline
 
-This is build/package verification only. It is not device execution or evidence of game playability.
+`.github/workflows/playable-runtime.yml`:
+1. Checks out the SiwaDroid repository.
+2. Checks out the exact pinned engine source commit.
+3. Applies `tools/prepare_siwadroid_runtime.py`.
+4. Applies the SiwaDroid package identity, signing configuration, game profile and branding.
+5. Builds ARM64.
+6. Verifies package ID/version, signature, alignment, expected runtime assets/libraries, app-private paths and icon resources.
+7. Uploads the APK artifact.
 
-Target test hardware is POCO X7 5G (Dimensity 7300-Ultra, Mali-G615 MC2, 8 GB RAM, Android 16). Guest Vulkan, DXVK and Origins remain unverified on it.
+CI success proves source compilation and packaging only. It does not prove runtime setup, Vulkan/DXVK execution or game compatibility.
 
-## Playable acceptance criteria
+## Device acceptance gates
 
-Do not mark the game playable until all of these have passed on the reference device with a user-owned installation:
+- Runtime/rootfs setup and Wine prefix creation.
+- Box64 Linux test process.
+- Wine console and GUI smoke tests.
+- Vortek Vulkan device creation on Mali-G615.
+- D3D11 sample through DXVK.
+- Origins title menu and gameplay.
+- Touch and physical controller input.
+- Audio, cutscenes, save/reload and suspend/resume.
+- Sustained session without fatal crash, uncontrolled memory growth or thermal shutdown.
 
-- Rootfs completes first-run setup and Wine prefix creation.
-- Box64 launches a 64-bit Linux test process and Wine launches a Windows console and GUI test program.
-- Vortek creates a Vulkan device from the guest process on Mali-G615.
-- A D3D11 sample renders through DXVK without device loss.
-- Origins reaches its title menu, completes authentication and enters gameplay.
-- Touch/controller input, game audio and cutscenes work.
-- A save can be created and loaded.
-- A sustained play session does not end in fatal crash, thermal shutdown or uncontrolled memory exhaustion.
-
-Assassin's Creed Origins is a demanding PC game. A successful launcher build is not evidence that this phone can sustain playable frame rates. Performance tuning must be based on measured in-game frame time, memory use and thermal behavior, not invented FPS targets.
-
-## Device storage and performance reality
-
-Ubisoft lists 75 GB of available storage and 6 GB of RAM in the game's minimum PC requirements. The Steam listing states 42 GB minimum storage, a GTX 660/Radeon R9 270-class 2 GB GPU, and notes Denuvo and VMProtect. Use 75 GB as a conservative storage target because game editions and launcher downloads differ. The phone's 8 GB of physical RAM is shared with Android, the driver and the runtime; the Mali-G615 is not equivalent to the listed desktop graphics cards. Expect compatibility and sustained performance to be uncertain even after the game launches.
-
-References:
-- Ubisoft system requirements: https://www.ubisoft.com/en-gb/help/assassins-creed-origins/article/system-requirements-of-assassins-creed-origins/000064383
-- Steam requirements and protection note: https://store.steampowered.com/app/582160/
-- Ubisoft Connect PC requirement: https://www.ubisoft.com/en-us/games/assassins-creed-origins
+See `docs/PRODUCT_PLAN.md` for the product milestones and `docs/IMPLEMENTATION_CHECKLIST.md` for the current test state.
