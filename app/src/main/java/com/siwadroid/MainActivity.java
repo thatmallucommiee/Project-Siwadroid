@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
 
         TextView status = new TextView(this);
-        status.setText("Android application scaffold\\n\\nRuntime status: not integrated\\nGraphics diagnostics: pending\\nCompatibility status: experimental");
+        status.setText("Android application scaffold\n\nRuntime status: not integrated\nGraphics diagnostics: pending\nCompatibility status: experimental");
         status.setTextColor(0xFFB8BBC4);
         status.setTextSize(15);
         status.setLineSpacing(8, 1.0f);
