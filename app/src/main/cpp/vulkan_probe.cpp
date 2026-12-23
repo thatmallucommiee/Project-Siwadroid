@@ -124,6 +124,26 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         const bool depth32 = formatHas(device, VK_FORMAT_D32_SFLOAT, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
         const bool api11 = properties.apiVersion >= VK_API_VERSION_1_1;
         const bool swapchain = hasExtension(extensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+        // DXVK 3.x is stricter than the baseline renderer; this is a capability screen only.
+        const char* dxvk3RequiredExtensions[] = {
+            "VK_EXT_depth_clip_enable",
+            "VK_KHR_maintenance5",
+            "VK_KHR_maintenance6",
+            "VK_KHR_load_store_op_none",
+            "VK_EXT_robustness2",
+            "VK_EXT_transform_feedback"
+        };
+        bool dxvk3Extensions = true;
+        for (const char* requiredExtension : dxvk3RequiredExtensions) {
+            const bool present = hasExtension(extensions, requiredExtension);
+            dxvk3Extensions = dxvk3Extensions && present;
+            out << "\nDXVK 3.x extension " << requiredExtension << ": " << yesNo(present);
+        }
+        const bool dxvk3Api = properties.apiVersion >= VK_MAKE_API_VERSION(0, 1, 4, 0);
+        const bool dxvk3PushConstants = properties.limits.maxPushConstantsSize >= 256;
+        bool dxvk3DescriptorIndexing = false;
+        bool dxvk3ScalarBlockLayout = false;
+        bool dxvk3ShaderInt8 = false;
         const bool preflight = api11 && graphics && compute && transfer && swapchain && rgba8 && bgra8 && depth32;
         out << "\n\nVULKAN BACKEND PREFLIGHT (not DXVK certification)";
         out << "\nVulkan 1.1 or newer: " << yesNo(api11);
@@ -165,6 +185,7 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         VkPhysicalDeviceFeatures core{};
         vkGetPhysicalDeviceFeatures(device, &core);
         out << "\nCore shaderInt64: " << yesNo(core.shaderInt64);
+        out << "\nCore shaderInt16: " << yesNo(core.shaderInt16);
         out << "\nCore geometryShader: " << yesNo(core.geometryShader);
         out << "\nCore tessellationShader: " << yesNo(core.tessellationShader);
         out << "\nCore samplerAnisotropy: " << yesNo(core.samplerAnisotropy);
@@ -183,6 +204,9 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
             out << "\nVulkan 1.1 multiview: " << yesNo(f11.multiview);
             out << "\nVulkan 1.1 protectedMemory: " << yesNo(f11.protectedMemory);
             if (properties.apiVersion >= VK_API_VERSION_1_2) {
+                dxvk3DescriptorIndexing = f12.descriptorIndexing;
+                dxvk3ScalarBlockLayout = f12.scalarBlockLayout;
+                dxvk3ShaderInt8 = f12.shaderInt8;
                 out << "\nVulkan 1.2 timelineSemaphore: " << yesNo(f12.timelineSemaphore);
                 out << "\nVulkan 1.2 bufferDeviceAddress: " << yesNo(f12.bufferDeviceAddress);
                 out << "\nVulkan 1.2 descriptorIndexing: " << yesNo(f12.descriptorIndexing);
@@ -195,6 +219,19 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         } else {
             out << "\nVulkan feature2 query: unavailable (device API below 1.1)";
         }
+
+        const bool dxvk3IntegerTypes = dxvk3ShaderInt8 && core.shaderInt16 && core.shaderInt64;
+        const bool dxvk3FeatureSet = dxvk3DescriptorIndexing && dxvk3ScalarBlockLayout && dxvk3IntegerTypes;
+        const bool dxvk3Ready = dxvk3Api && dxvk3Extensions && dxvk3PushConstants && dxvk3FeatureSet;
+        out << "\n\nDXVK 3.x DRIVER REQUIREMENT PRECHECK";
+        out << "\nVulkan 1.4 or newer: " << yesNo(dxvk3Api);
+        out << "\nPush constants >= 256 bytes: " << yesNo(dxvk3PushConstants);
+        out << "\nDescriptor indexing: " << yesNo(dxvk3DescriptorIndexing);
+        out << "\nScalar block layout: " << yesNo(dxvk3ScalarBlockLayout);
+        out << "\n8/16/64-bit shader integer types: " << yesNo(dxvk3IntegerTypes);
+        out << "\nRequired extensions complete: " << yesNo(dxvk3Extensions);
+        out << "\nDXVK 3.x precheck: " << (dxvk3Ready ? "REQUIREMENTS REPORTED" : "NOT SATISFIED");
+        out << "\nCapability check only; DXVK execution and Android-driver compatibility remain untested.";
     }
 
     vkDestroyInstance(instance, nullptr);
