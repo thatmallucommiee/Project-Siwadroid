@@ -3,6 +3,10 @@ name: SiwaDroid Playable Runtime Build
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'runtime/**'
   workflow_dispatch:
 
 permissions:

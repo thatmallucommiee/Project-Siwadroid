@@ -12,6 +12,8 @@ SiwaDroid does not reimplement the Windows compatibility runtime from scratch. T
 
 The build is ARM64-only. The earlier prototype's multi-ABI APK was a host diagnostic prototype; it did not provide the Windows runtime for 32-bit ARM or x86-64 Android hosts.
 
+The current CI pipeline emits a signed Gradle **debug-variant test APK** for device validation. It is not a production release build.
+
 ## Mali / Dimensity graphics choice
 
 The source's automatic GPU policy selects Vortek for non-Adreno devices and Turnip for Adreno. On the reference Mali-G615 MC2 phone, the Origins profile therefore selects:

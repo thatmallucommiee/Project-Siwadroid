@@ -1,6 +1,6 @@
 # SiwaDroid
 
-Android-native Windows compatibility and execution-layer project. It is not a traditional full-system PC emulator.
+SiwaDroid is an experimental Android app for running Windows software through an integrated compatibility engine. The current full-runtime build is a SiwaDroid-modified distribution of the upstream Winlator Android app, pinned to a specific source commit; it is **not** a new Windows compatibility runtime implemented from scratch. SiwaDroid-specific work includes its app identity, build pipeline, Origins profile, launcher integration and device-targeted configuration. It is not a traditional full-system PC emulator.
 
 ## Earlier prototype milestone (0.9.0-beta.2)
 
