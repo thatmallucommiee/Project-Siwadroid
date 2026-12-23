@@ -11,8 +11,8 @@ Status labels describe repository/CI evidence only. Device items remain open unt
 - [x] Remove the obsolete generic dashboard app module and its competing CI build.
 - [x] Remove the standalone Vulkan cube test renderer and shaders.
 - [x] Remove the incomplete duplicate rootfs/Box64 bootstrap installer.
-- [ ] Replace the visible upstream app shell with the SiwaDroid-owned Origins-only interface.
-- [ ] Keep runtime display/session activities internal to the Origins app flow.
+- [x] Replace the visible upstream app shell with the SiwaDroid-owned Origins-only interface.
+- [x] Keep the generic MainActivity internal and use it only for the touch-control editor.
 
 ## Launch stability
 
@@ -21,15 +21,16 @@ Status labels describe repository/CI evidence only. Device items remain open unt
 - [x] Remove creation of the obsolete installer shortcut.
 - [x] Delete an obsolete installer shortcut from an existing Origins profile when refreshed.
 - [x] Point the generated game shortcut at the user-reported Downloads folder.
-- [ ] Verify the new patch with a successful CI build.
+- [x] Add CI assertions for the fragment-free launcher branch, RootFS bootstrap, Origins profile and touch profile.
+- [ ] Confirm a successful alpha.4 CI build.
 - [ ] Retest install/update and direct game launch on the reference phone.
 
 ## Game installation
 
 - [x] Keep bounded SAF executable discovery code.
-- [ ] Add persistent SAF permission and robust required-file validation.
-- [ ] Resolve SAF folder access to a stable runtime-visible path.
-- [ ] Verify game data layout, file access and available storage before launch.
+- [x] Persist the SAF tree permission and resolve primary shared-storage paths.
+- [x] Validate `ACOrigins.exe` and non-empty `DataPC*.forge` archives before enabling launch.
+- [ ] Verify game data access and available-storage behavior on the reference phone.
 - [ ] Keep game content out of the APK and repository.
 
 ## Runtime and graphics
@@ -37,6 +38,8 @@ Status labels describe repository/CI evidence only. Device items remain open unt
 - [x] Pin the engine source commit.
 - [x] Build ARM64 with Box64/Wine/Vortek/Gladio/DXVK/audio/input components.
 - [x] Configure an initial 960×540 Origins profile.
+- [x] Connect the launcher to the upstream first-run RootFS installer/update path.
+- [x] Create the named Origins container automatically after the pinned RootFS version is ready.
 - [ ] Complete first-run rootfs setup on device.
 - [ ] Run a 64-bit Linux test process through Box64.
 - [ ] Launch Wine console and GUI smoke applications.
@@ -47,11 +50,12 @@ Status labels describe repository/CI evidence only. Device items remain open unt
 ## Mobile interaction and telemetry
 
 - [x] Retain reusable virtual joystick and gamepad mapping primitives.
-- [ ] Connect touch controls to the guest input pipeline.
-- [ ] Add Origins movement, camera and action layouts.
-- [ ] Add draggable controls, scale, opacity and handedness.
+- [x] Attach an Origins ControlsProfile to direct X-server game launches.
+- [x] Generate Origins movement, camera and action controls.
+- [x] Expose the upstream control editor for position/scale/opacity customization.
 - [ ] Verify Bluetooth/USB controllers and input focus.
-- [ ] Add measured FPS/frame-time, memory and thermal telemetry.
+- [x] Enable the upstream full frame-rating HUD for FPS/GPU reporting.
+- [ ] Measure memory and thermal behavior during a sustained device session.
 - [ ] Ensure all exposed graphics settings actually affect the runtime.
 - [ ] Verify audio, pause/resume, rotation lock and crash recovery.
 
@@ -66,4 +70,4 @@ Status labels describe repository/CI evidence only. Device items remain open unt
 
 ## Current status
 
-The last previously verified full-engine artifact was build #36 (2026-12-23). It was compiled and package-verified but not tested on the phone. The first phone test subsequently exposed the executable-path crash described above. The source patch is now in the repository; it still needs a clean CI run, the dedicated front end, working game import/launch path, guest input integration and on-device acceptance testing.
+The previously verified alpha.3 artifact was package-verified but not tested on the phone. The first device report exposed a fragment-container crash. The source now separates launcher mode from upstream fragment restoration while retaining RootFS installation; creates the Origins container and touch profile; validates game archives; and launches directly into the X-server session. Alpha.4 CI and every device acceptance gate remain pending.
