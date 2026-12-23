@@ -50,7 +50,13 @@ jobs:
           test "$(git -C vendor/winlator-app rev-parse HEAD)" = "94a5a4ee02a775705d421fa45f05110baf4bcf0d"
 
       - name: Apply SiwaDroid identity and Origins profile
-        run: python3 tools/prepare_siwadroid_runtime.py vendor/winlator-app
+        run: |
+          python3 tools/prepare_siwadroid_runtime.py vendor/winlator-app
+          NATIVE="vendor/winlator-app/app/src/main/cpp"
+          ! grep -R -F "/data/data/com.winlator" "$NATIVE/winlator/include/winlator.h" "$NATIVE/vortekrenderer/include/vortek.h" "$NATIVE/gladiorenderer/include/gladio.h"
+          grep -Fq "/data/data/com.siwadroid/cache" "$NATIVE/winlator/include/winlator.h"
+          grep -Fq "/data/data/com.siwadroid/files/rootfs/tmp/.vortek/V0" "$NATIVE/vortekrenderer/include/vortek.h"
+          grep -Fq "/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0" "$NATIVE/gladiorenderer/include/gladio.h"
 
       - name: Build arm64 SiwaDroid APK
         working-directory: vendor/winlator-app
@@ -75,8 +81,9 @@ jobs:
           echo "$BADGING" | grep -F "application-label:'SiwaDroid'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
-          unzip -Z1 "$APK" | grep -Fxq "lib/arm64-v8a/libvortekrenderer.so"
-          unzip -Z1 "$APK" | grep -Fxq "lib/arm64-v8a/libvirglrenderer.so"
+          for library in libwinlator.so libvortekrenderer.so libgladiorenderer.so libvirglrenderer.so; do
+            unzip -Z1 "$APK" | grep -Fxq "lib/arm64-v8a/$library"
+          done
           unzip -Z1 "$APK" | grep -Fxq "assets/rootfs.tzst"
           unzip -Z1 "$APK" | grep -Fxq "assets/rootfs_patches.tzst"
           unzip -Z1 "$APK" | grep -Fxq "assets/pulseaudio.tzst"
