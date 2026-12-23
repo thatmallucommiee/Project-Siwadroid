@@ -197,9 +197,17 @@ def main() -> None:
             for (com.winlator.container.Container existing : manager.getContainers()) {
                 if ("SiwaDroid - Assassin's Creed Origins".equals(existing.getName())) {
                     createOriginsShortcut(existing);
-                    PreferenceManager.getDefaultSharedPreferences(getContext())
-                            .edit().putBoolean("show_shortcuts_first", true).apply();
-                    ((MainActivity)getActivity()).showFragment(new ShortcutsFragment());
+                    android.content.SharedPreferences preferences =
+                            PreferenceManager.getDefaultSharedPreferences(getContext());
+                    boolean firstProfileSetup =
+                            !preferences.getBoolean("siwadroid_origins_profile_bootstrapped", false);
+                    if (firstProfileSetup) {
+                        preferences.edit()
+                                .putBoolean("show_shortcuts_first", true)
+                                .putBoolean("siwadroid_origins_profile_bootstrapped", true)
+                                .apply();
+                        ((MainActivity)getActivity()).showFragment(new ShortcutsFragment());
+                    }
                     return;
                 }
             }
@@ -221,7 +229,10 @@ def main() -> None:
                         createOriginsShortcut(container);
                         loadContainersList();
                         PreferenceManager.getDefaultSharedPreferences(getContext())
-                                .edit().putBoolean("show_shortcuts_first", true).apply();
+                                .edit()
+                                .putBoolean("show_shortcuts_first", true)
+                                .putBoolean("siwadroid_origins_profile_bootstrapped", true)
+                                .apply();
                         Toast.makeText(getContext(),
                                 "Profile ready. Put the licensed game in Download/Assassin's Creed Origins and UbisoftConnectInstaller.exe in Download.",
                                 Toast.LENGTH_LONG).show();
