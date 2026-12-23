@@ -1,8 +1,8 @@
 # SiwaDroid
 
-Experimental Android-native Windows compatibility and execution-layer research project. It is not a traditional full-system PC emulator.
+Android-native Windows compatibility and execution-layer project. It is not a traditional full-system PC emulator.
 
-## Current application milestone (0.9.0-beta.2)
+## Earlier prototype milestone (0.9.0-beta.2)
 
 - Android dashboard with Home, Library, Controls, Settings, and Device pages.
 - Assassin's Creed Origins target profile, explicitly marked as not yet launchable.
@@ -22,21 +22,13 @@ Experimental Android-native Windows compatibility and execution-layer research p
 - CI builds `arm64-v8a`, `armeabi-v7a`, and `x86_64` variants in one APK.
 - The Android APK includes native host libraries for `arm64-v8a`, `armeabi-v7a`, and `x86_64`; the current Box64/rootfs bootstrap is ARM64-only. Other host ABIs are not yet supported by the Windows runtime.
 
-## Important beta limitation
+## Current playable-engine integration
 
-This is an Android launcher/control prototype and Vulkan test application, **not a playable Assassin's Creed Origins port**.
+The repository now includes a reproducible build path for the full Android runtime engine from Winlator source, pinned to commit `94a5a4ee02a775705d421fa45f05110baf4bcf0d`. The patcher brands the app as SiwaDroid and creates a low-resolution Assassin's Creed Origins profile. On Mali devices the upstream GPU policy selects Vortek for Vulkan, Gladio for OpenGL and DXVK 2.4.1 for the Direct3D 11 path. The game shortcut expects a user-owned installation at `Download/Assassin's Creed Origins/ACOrigins.exe`.
 
-The virtual controls and Android controller mapper currently report normalised input events inside SiwaDroid. There is no Windows guest process to receive them yet. The Library page can discover `ACOrigins.exe`; discovering an executable does not launch it.
+The new runtime workflow is `.github/workflows/playable-runtime.yml`. It builds an ARM64 APK from the pinned source and verifies required runtime assets. The first build exposed and fixed a Java path-escaping error in the Origins shortcut generator. The corrected build is being validated now; this README does not claim that the game has launched on the phone.
 
-The graphics and frame-cap settings are saved target preferences and do not alter a game renderer until a compatible runtime is integrated.
-
-Not integrated:
-- PRoot or another tested Linux process-supervision/namespace execution path.
-- Wine / Windows API compatibility.
-- A tested Android Bionic-to-guest graphics bridge.
-- DXVK, WineD3D or another Direct3D translation backend.
-- Guest XInput/DirectInput injection.
-- Guest audio bridge, cutscene playback, save integration, game launch and sustained-gameplay tuning.
+See [docs/PLAYABLE_ENGINE.md](docs/PLAYABLE_ENGINE.md) for the architecture, installation layout, source pin and acceptance criteria. See [docs/IMPLEMENTATION_CHECKLIST.md](docs/IMPLEMENTATION_CHECKLIST.md) for the completed engineering work and outstanding device/game tests.
 
 ## Reference hardware
 
