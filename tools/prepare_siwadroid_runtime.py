@@ -94,6 +94,32 @@ def main() -> None:
                  'activity.getPackageName()+".FileProvider"',
                  "FileProvider URI authority")
 
+    # Carry the repository-owned SiwaDroid launcher mark into the full upstream
+    # runtime APK. Patching only the prototype app resources is not sufficient:
+    # this workflow builds vendor/winlator-app as the delivered application.
+    project_root = pathlib.Path(__file__).resolve().parents[1]
+    launcher_assets = {
+        "app/src/main/res/drawable/ic_launcher_foreground.xml":
+            "src/main/res/drawable/ic_launcher_foreground.xml",
+        "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml":
+            "src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+        "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml":
+            "src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+        "app/src/main/res/values/colors.xml":
+            "src/main/res/values/siwadroid_icon_colors.xml",
+    }
+    for source_relative, target_relative in launcher_assets.items():
+        source_asset = project_root / source_relative
+        target_asset = app / target_relative
+        if not source_asset.is_file():
+            raise RuntimeError(f"SiwaDroid launcher asset is missing: {source_asset}")
+        target_asset.parent.mkdir(parents=True, exist_ok=True)
+        target_asset.write_bytes(source_asset.read_bytes())
+
+    replace_once(manifest, 'android:icon="@mipmap/ic_launcher"',
+                 'android:icon="@mipmap/ic_launcher"\\n        android:roundIcon="@mipmap/ic_launcher_round"',
+                 "round launcher icon resource")
+
     # Upstream native renderers use the old app id in private socket/cache paths.
     # These constants must follow the rebadged package id or Vortek/Gladio try to
     # connect to /data/data/com.winlator instead of SiwaDroid's app-private root.
