@@ -28,6 +28,7 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [ ] Validate the exact rootfs/Box64 extraction and first process launch on an ARM64 Android device.
 - [ ] Add a glibc shell smoke test and execute an x86-64 Linux test program through Box64.
 - [ ] Validate update/repair preserves user home and an installed Wine payload on-device.
+- [ ] Add appropriate Box64/Box86 or native-execution runtime paths for non-ARM64 Android host ABIs; the current pinned bootstrap is ARM64-only.
 
 ## Windows execution and device integration
 
