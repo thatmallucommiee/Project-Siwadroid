@@ -190,23 +190,92 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         out << "\nCore tessellationShader: " << yesNo(core.tessellationShader);
         out << "\nCore samplerAnisotropy: " << yesNo(core.samplerAnisotropy);
 
+        bool dxvk3FeaturesQueried = false;
+        bool dxvk3DepthClipEnable = false;
+        bool dxvk3Maintenance5 = false;
+        bool dxvk3Maintenance6 = false;
+        bool dxvk3NullDescriptor = false;
+        bool dxvk3RobustBufferAccess2 = false;
+        bool dxvk3TransformFeedback = false;
+        bool dxvk3SampledImageDynamicIndexing = false;
+        bool dxvk3FragmentStoresAndAtomics = false;
+        bool dxvk3StorageBuffer16Bit = false;
+        bool dxvk3ShaderDrawParameters = false;
+        bool dxvk3StorageBuffer8Bit = false;
+        bool dxvk3SampledImageUpdateAfterBind = false;
+        bool dxvk3UpdateUnusedWhilePending = false;
+        bool dxvk3PartiallyBound = false;
+        bool dxvk3RuntimeDescriptorArray = false;
+
         auto getFeatures2 = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2>(
             vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceFeatures2"));
-        if (requestedApi >= VK_API_VERSION_1_1 && properties.apiVersion >= VK_API_VERSION_1_1 && getFeatures2) {
+        if (requestedApi >= VK_API_VERSION_1_1
+                && properties.apiVersion >= VK_API_VERSION_1_1 && getFeatures2) {
             VkPhysicalDeviceVulkan11Features f11{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
             VkPhysicalDeviceVulkan12Features f12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
             VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
-            f11.pNext = properties.apiVersion >= VK_API_VERSION_1_2 ? &f12 : nullptr;
-            f12.pNext = properties.apiVersion >= VK_API_VERSION_1_3 ? &f13 : nullptr;
+
+            VkPhysicalDeviceRobustness2FeaturesEXT robustness2{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
+            VkPhysicalDeviceDepthClipEnableFeaturesEXT depthClip{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT};
+            VkPhysicalDeviceTransformFeedbackFeaturesEXT transformFeedback{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TRANSFORM_FEEDBACK_FEATURES_EXT};
+            VkPhysicalDeviceMaintenance5FeaturesKHR maintenance5{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
+            VkPhysicalDeviceMaintenance6FeaturesKHR maintenance6{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES_KHR};
+
             VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-            f2.pNext = &f11;
+            void** next = &f2.pNext;
+            *next = &f11; next = &f11.pNext;
+            if (properties.apiVersion >= VK_API_VERSION_1_2) {
+                *next = &f12; next = &f12.pNext;
+            }
+            if (properties.apiVersion >= VK_API_VERSION_1_3) {
+                *next = &f13; next = &f13.pNext;
+            }
+            if (hasExtension(extensions, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME)) {
+                *next = &robustness2; next = &robustness2.pNext;
+            }
+            if (hasExtension(extensions, VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME)) {
+                *next = &depthClip; next = &depthClip.pNext;
+            }
+            if (hasExtension(extensions, VK_EXT_TRANSFORM_FEEDBACK_EXTENSION_NAME)) {
+                *next = &transformFeedback; next = &transformFeedback.pNext;
+            }
+            if (hasExtension(extensions, VK_KHR_MAINTENANCE_5_EXTENSION_NAME)) {
+                *next = &maintenance5; next = &maintenance5.pNext;
+            }
+            if (hasExtension(extensions, VK_KHR_MAINTENANCE_6_EXTENSION_NAME)) {
+                *next = &maintenance6; next = &maintenance6.pNext;
+            }
+            *next = nullptr;
+
             getFeatures2(device, &f2);
+            dxvk3FeaturesQueried = true;
+            dxvk3DescriptorIndexing = properties.apiVersion >= VK_API_VERSION_1_2 && f12.descriptorIndexing;
+            dxvk3ScalarBlockLayout = properties.apiVersion >= VK_API_VERSION_1_2 && f12.scalarBlockLayout;
+            dxvk3ShaderInt8 = properties.apiVersion >= VK_API_VERSION_1_2 && f12.shaderInt8;
+            dxvk3DepthClipEnable = depthClip.depthClipEnable;
+            dxvk3Maintenance5 = maintenance5.maintenance5;
+            dxvk3Maintenance6 = maintenance6.maintenance6;
+            dxvk3NullDescriptor = robustness2.nullDescriptor;
+            dxvk3RobustBufferAccess2 = robustness2.robustBufferAccess2;
+            dxvk3TransformFeedback = transformFeedback.transformFeedback;
+            dxvk3SampledImageDynamicIndexing = f2.features.shaderSampledImageArrayDynamicIndexing;
+            dxvk3FragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics;
+            dxvk3StorageBuffer16Bit = properties.apiVersion >= VK_API_VERSION_1_2 && f11.storageBuffer16BitAccess;
+            dxvk3ShaderDrawParameters = properties.apiVersion >= VK_API_VERSION_1_2 && f11.shaderDrawParameters;
+            dxvk3StorageBuffer8Bit = properties.apiVersion >= VK_API_VERSION_1_2 && f12.storageBuffer8BitAccess;
+            dxvk3SampledImageUpdateAfterBind = properties.apiVersion >= VK_API_VERSION_1_2 && f12.descriptorBindingSampledImageUpdateAfterBind;
+            dxvk3UpdateUnusedWhilePending = properties.apiVersion >= VK_API_VERSION_1_2 && f12.descriptorBindingUpdateUnusedWhilePending;
+            dxvk3PartiallyBound = properties.apiVersion >= VK_API_VERSION_1_2 && f12.descriptorBindingPartiallyBound;
+            dxvk3RuntimeDescriptorArray = properties.apiVersion >= VK_API_VERSION_1_2 && f12.runtimeDescriptorArray;
+
             out << "\nVulkan 1.1 multiview: " << yesNo(f11.multiview);
             out << "\nVulkan 1.1 protectedMemory: " << yesNo(f11.protectedMemory);
             if (properties.apiVersion >= VK_API_VERSION_1_2) {
-                dxvk3DescriptorIndexing = f12.descriptorIndexing;
-                dxvk3ScalarBlockLayout = f12.scalarBlockLayout;
-                dxvk3ShaderInt8 = f12.shaderInt8;
                 out << "\nVulkan 1.2 timelineSemaphore: " << yesNo(f12.timelineSemaphore);
                 out << "\nVulkan 1.2 bufferDeviceAddress: " << yesNo(f12.bufferDeviceAddress);
                 out << "\nVulkan 1.2 descriptorIndexing: " << yesNo(f12.descriptorIndexing);
@@ -221,7 +290,14 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         }
 
         const bool dxvk3IntegerTypes = dxvk3ShaderInt8 && core.shaderInt16 && core.shaderInt64;
-        const bool dxvk3FeatureSet = dxvk3DescriptorIndexing && dxvk3ScalarBlockLayout && dxvk3IntegerTypes;
+        const bool dxvk3FeatureSet = dxvk3FeaturesQueried && dxvk3DescriptorIndexing
+                && dxvk3ScalarBlockLayout && dxvk3IntegerTypes
+                && dxvk3DepthClipEnable && dxvk3Maintenance5 && dxvk3Maintenance6
+                && dxvk3NullDescriptor && dxvk3RobustBufferAccess2 && dxvk3TransformFeedback
+                && dxvk3SampledImageDynamicIndexing && dxvk3FragmentStoresAndAtomics
+                && dxvk3StorageBuffer16Bit && dxvk3ShaderDrawParameters && dxvk3StorageBuffer8Bit
+                && dxvk3SampledImageUpdateAfterBind && dxvk3UpdateUnusedWhilePending
+                && dxvk3PartiallyBound && dxvk3RuntimeDescriptorArray;
         const bool dxvk3Ready = dxvk3Api && dxvk3Extensions && dxvk3PushConstants && dxvk3FeatureSet;
         out << "\n\nDXVK 3.x DRIVER REQUIREMENT PRECHECK";
         out << "\nVulkan 1.4 or newer: " << yesNo(dxvk3Api);
@@ -229,9 +305,16 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         out << "\nDescriptor indexing: " << yesNo(dxvk3DescriptorIndexing);
         out << "\nScalar block layout: " << yesNo(dxvk3ScalarBlockLayout);
         out << "\n8/16/64-bit shader integer types: " << yesNo(dxvk3IntegerTypes);
+        out << "\nDepth clip enable feature: " << yesNo(dxvk3DepthClipEnable);
+        out << "\nMaintenance5 feature: " << yesNo(dxvk3Maintenance5);
+        out << "\nMaintenance6 feature: " << yesNo(dxvk3Maintenance6);
+        out << "\nRobustness2 nullDescriptor: " << yesNo(dxvk3NullDescriptor);
+        out << "\nRobustness2 robustBufferAccess2: " << yesNo(dxvk3RobustBufferAccess2);
+        out << "\nTransform feedback feature: " << yesNo(dxvk3TransformFeedback);
         out << "\nRequired extensions complete: " << yesNo(dxvk3Extensions);
+        out << "\nRequired queried feature set: " << yesNo(dxvk3FeatureSet);
         out << "\nDXVK 3.x precheck: " << (dxvk3Ready ? "REQUIREMENTS REPORTED" : "NOT SATISFIED");
-        out << "\nCapability check only; DXVK execution and Android-driver compatibility remain untested.";
+        out << "\nCapability screen only; DXVK execution and Android-driver compatibility remain untested.";
     }
 
     vkDestroyInstance(instance, nullptr);
