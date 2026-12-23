@@ -290,6 +290,7 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         }
 
         const bool dxvk3IntegerTypes = dxvk3ShaderInt8 && core.shaderInt16 && core.shaderInt64;
+        const bool dxvk3SamplerAnisotropy = core.samplerAnisotropy;
         const bool dxvk3FeatureSet = dxvk3FeaturesQueried && dxvk3DescriptorIndexing
                 && dxvk3ScalarBlockLayout && dxvk3IntegerTypes
                 && dxvk3DepthClipEnable && dxvk3Maintenance5 && dxvk3Maintenance6
@@ -297,7 +298,8 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
                 && dxvk3SampledImageDynamicIndexing && dxvk3FragmentStoresAndAtomics
                 && dxvk3StorageBuffer16Bit && dxvk3ShaderDrawParameters && dxvk3StorageBuffer8Bit
                 && dxvk3SampledImageUpdateAfterBind && dxvk3UpdateUnusedWhilePending
-                && dxvk3PartiallyBound && dxvk3RuntimeDescriptorArray;
+                && dxvk3PartiallyBound && dxvk3RuntimeDescriptorArray
+                && dxvk3SamplerAnisotropy;
         const bool dxvk3Ready = dxvk3Api && dxvk3Extensions && dxvk3PushConstants && dxvk3FeatureSet;
         out << "\n\nDXVK 3.x DRIVER REQUIREMENT PRECHECK";
         out << "\nVulkan 1.4 or newer: " << yesNo(dxvk3Api);
@@ -305,6 +307,7 @@ Java_com_siwadroid_MainActivity_nativeVulkanReport(JNIEnv* env, jclass) {
         out << "\nDescriptor indexing: " << yesNo(dxvk3DescriptorIndexing);
         out << "\nScalar block layout: " << yesNo(dxvk3ScalarBlockLayout);
         out << "\n8/16/64-bit shader integer types: " << yesNo(dxvk3IntegerTypes);
+        out << "\nSampler anisotropy: " << yesNo(dxvk3SamplerAnisotropy);
         out << "\nDepth clip enable feature: " << yesNo(dxvk3DepthClipEnable);
         out << "\nMaintenance5 feature: " << yesNo(dxvk3Maintenance5);
         out << "\nMaintenance6 feature: " << yesNo(dxvk3Maintenance6);
