@@ -94,6 +94,32 @@ def main() -> None:
                  'activity.getPackageName()+".FileProvider"',
                  "FileProvider URI authority")
 
+    # Upstream native renderers use the old app id in private socket/cache paths.
+    # These constants must follow the rebadged package id or Vortek/Gladio try to
+    # connect to /data/data/com.winlator instead of SiwaDroid's app-private root.
+    native_path_patches = {
+        "app/src/main/cpp/winlator/include/winlator.h": [
+            ('/data/data/com.winlator/cache', '/data/data/com.siwadroid/cache'),
+        ],
+        "app/src/main/cpp/vortekrenderer/include/vortek.h": [
+            ('/data/data/com.winlator/files/rootfs/tmp/.vortek/V0',
+             '/data/data/com.siwadroid/files/rootfs/tmp/.vortek/V0'),
+        ],
+        "app/src/main/cpp/gladiorenderer/include/gladio.h": [
+            ('/data/data/com.winlator/files/rootfs/tmp/.X11-unix/X0',
+             '/data/data/com.siwadroid/files/rootfs/tmp/.X11-unix/X0'),
+        ],
+    }
+    for relative_path, replacements in native_path_patches.items():
+        native_file = app / relative_path
+        native_source = native_file.read_text(encoding="utf-8")
+        for old_path, new_path in replacements:
+            if new_path not in native_source:
+                if old_path not in native_source:
+                    raise RuntimeError(f"Native app-private path patch anchor missing: {relative_path}")
+                native_source = native_source.replace(old_path, new_path)
+        native_file.write_text(native_source, encoding="utf-8")
+
     # A lower render target is the default for the Mali G615 performance tier.
     container = app / "src/main/java/com/winlator/container/Container.java"
     replace_once(container, 'public static final String DEFAULT_SCREEN_SIZE = "1280x720";',
