@@ -42,6 +42,21 @@ This checklist distinguishes source/CI work from device-level runtime validation
 - [ ] Implement guest XInput/DirectInput-compatible input injection.
 - [ ] Verify input, audio, focus, suspend/resume and cleanup during a running guest process.
 
+## Full compatibility-engine integration
+
+- [x] Pin upstream Winlator Android engine source to commit `94a5a4ee02a775705d421fa45f05110baf4bcf0d`.
+- [x] Add reproducible patch script for SiwaDroid package identity and signing.
+- [x] Configure Mali default graphics path to upstream Vortek + Gladio and DXVK wrapper.
+- [x] Generate first-run Origins container and a desktop shortcut targeting the user-provided game installation.
+- [x] Add an ARM64 CI workflow that clones, patches and builds the full engine.
+- [ ] Pass the full upstream engine build and required runtime-asset verification.
+- [ ] Install the full-engine APK on the Redmi Note 14 Pro 5G.
+- [ ] Verify rootfs first-run patching and Wine-prefix initialization.
+- [ ] Verify Box64 + Wine by running a Windows smoke-test application.
+- [ ] Verify Vortek creates an Android Vulkan device on Mali-G615.
+- [ ] Verify DXVK with a D3D11 sample, then Origins.
+- [ ] Verify game input, audio, cutscenes, saves, stability and sustained performance.
+
 ## Assassin's Creed Origins acceptance
 
 - [ ] Validate a user-owned licensed game installation and required files.
@@ -63,4 +78,4 @@ This checklist distinguishes source/CI work from device-level runtime validation
 
 ## Current status
 
-The project has an Android host and a CI-built, pinned base-runtime installer. The installer downloads and stages a Linux/glibc rootfs plus Box64; it does not yet establish a runnable Windows guest. SiwaDroid is not a playable Assassin's Creed Origins port until every required execution and game acceptance item above has been completed and device-tested.
+The project has an earlier Android prototype and a new reproducible integration path for the full upstream Winlator/Vortek engine. The engine APK is currently being built in CI; it is not yet a device-tested or playable Origins port. Keep the gameplay acceptance items open until the game itself has been launched and tested on the reference phone.
