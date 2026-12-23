@@ -353,7 +353,8 @@ def main() -> None:
             raise RuntimeError("ContainersFragment bootstrap field anchor missing")
         source = source.replace(field_anchor, fields, 1)
 
-    private int ensureOriginsControlsProfile() {
+    method_anchor = "    private void loadContainersList() {"
+    origins_methods = """    private int ensureOriginsControlsProfile() {
         com.winlator.inputcontrols.InputControlsManager controlsManager =
                 new com.winlator.inputcontrols.InputControlsManager(getContext());
         for (com.winlator.inputcontrols.ControlsProfile profile : controlsManager.getProfiles(true)) {
@@ -432,7 +433,8 @@ def main() -> None:
         elements.put(element);
     }
 
-    private void prepareOriginsContainer(com.winlator.container.Container container) {
+"""
+    method = """    private void prepareOriginsContainer(com.winlator.container.Container container) {
         int controlsProfileId = ensureOriginsControlsProfile();
         container.putExtra("controlsProfile", String.valueOf(controlsProfileId));
         container.setHUDMode((byte)com.winlator.widget.FrameRating.Mode.FULL.ordinal());
@@ -449,34 +451,11 @@ def main() -> None:
         FileUtils.delete(new File(desktop, "Install Ubisoft Connect.desktop"));
     }
 
-    method_anchor = "    private void loadContainersList() {"
-    method = """    private void createOriginsShortcut(com.winlator.container.Container container) {
-        File desktop = new File(container.getUserDir(), "Desktop");
-        if (!desktop.isDirectory() && !desktop.mkdirs()) return;
-        File shortcut = new File(desktop, "Assassin's Creed Origins.desktop");
-        String gamePath = StringUtils.escapeDOSPath(
-                "D:\\\\ACOrigins\\\\Assassins Creed Origins\\\\ACOrigins.exe");
-        String contents = "[Desktop Entry]\\n"
-                + "Name=Assassin's Creed Origins\\n"
-                + "Exec=wine " + gamePath + "\\n"
-                + "Type=Application\\n\\n"
-                + "[Extra Data]\\n"
-                + "graphicsDriver=" + GraphicsDrivers.getDefaultDriver(getContext()) + "\\n"
-                + "dxwrapper=dxvk\\n"
-                + "screenSize=960x540\\n";
-        FileUtils.writeString(shortcut, contents);
-
-        // Remove the obsolete installer entry from profiles created by previous builds.
-        File obsoleteInstallerShortcut = new File(desktop, "Install Ubisoft Connect.desktop");
-        if (obsoleteInstallerShortcut.exists()) obsoleteInstallerShortcut.delete();
-
-    }
-
 """
-    if "private void createOriginsShortcut" not in source:
+    if "private int ensureOriginsControlsProfile" not in source:
         if method_anchor not in source:
-            raise RuntimeError("ContainersFragment shortcut insertion anchor missing")
-        source = source.replace(method_anchor, method+method_anchor, 1)
+            raise RuntimeError("ContainersFragment profile insertion anchor missing")
+        source = source.replace(method_anchor, origins_methods+method+method_anchor, 1)
 
     old_load = """        recyclerView.setAdapter(new ContainersAdapter(containers));
         if (containers.isEmpty()) emptyTextView.setVisibility(View.VISIBLE);"""
