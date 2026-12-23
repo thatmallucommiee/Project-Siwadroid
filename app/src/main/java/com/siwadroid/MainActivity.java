@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class MainActivity extends Activity {
     static {
@@ -26,6 +27,7 @@ public final class MainActivity extends Activity {
     private static native String nativeRenderFrame(android.view.Surface surface);
     private final ExecutorService renderExecutor = Executors.newSingleThreadExecutor();
     private final AtomicInteger surfaceGeneration = new AtomicInteger(0);
+    private final AtomicBoolean renderInFlight = new AtomicBoolean(false);
     private volatile boolean activityDestroyed = false;
 
     @Override
@@ -61,31 +63,34 @@ public final class MainActivity extends Activity {
                 rendererStatus.setText("VULKAN RENDER TEST\nSurface created. Preparing GPU...");
             }
             @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                if (activityDestroyed || renderExecutor.isShutdown()) return;
                 final int generation = surfaceGeneration.get();
                 final android.view.Surface surface = holder.getSurface();
                 if (surface == null || !surface.isValid()) {
                     rendererStatus.setText("Renderer: Android surface is unavailable.");
                     return;
                 }
+                if (!renderInFlight.compareAndSet(false, true)) return;
                 rendererStatus.setText("VULKAN RENDER TEST\nRunning native GPU test off the UI thread...");
-                renderExecutor.execute(() -> {
-                    final String result;
-                    try {
-                        result = nativeRenderFrame(surface);
-                    } catch (UnsatisfiedLinkError e) {
-                        runOnUiThread(() -> rendererStatus.setText("Renderer native library unavailable."));
-                        return;
-                    } catch (RuntimeException e) {
-                        runOnUiThread(() -> rendererStatus.setText("Renderer error: " + e.getClass().getSimpleName() + ": " + e.getMessage()));
-                        return;
-                    }
-                    runOnUiThread(() -> {
-                        if (!activityDestroyed && generation == surfaceGeneration.get()
-                                && !isFinishing() && !isDestroyed()) {
-                            rendererStatus.setText(result);
+                try {
+                    renderExecutor.execute(() -> {
+                        final String result;
+                        try {
+                            result = nativeRenderFrame(surface);
+                        } catch (UnsatisfiedLinkError e) {
+                            publishRendererResult(rendererStatus, "Renderer native library unavailable.", generation);
+                            return;
+                        } catch (RuntimeException e) {
+                            publishRendererResult(rendererStatus, "Renderer error: " + e.getClass().getSimpleName() + ": " + e.getMessage(), generation);
+                            return;
+                        } finally {
+                            renderInFlight.set(false);
                         }
+                        publishRendererResult(rendererStatus, result, generation);
                     });
-                });
+                } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                    renderInFlight.set(false);
+                }
             }
             @Override public void surfaceDestroyed(SurfaceHolder holder) {
                 surfaceGeneration.incrementAndGet();
@@ -97,6 +102,7 @@ public final class MainActivity extends Activity {
             + "\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
             + "\nSupported ABIs: " + join(Build.SUPPORTED_ABIS));
         addSection(root, "HOST RUNTIME PROFILE", RuntimeProfile.collect(this));
+        addSection(root, "RUNTIME READINESS & RESOURCE POLICY", RuntimePlan.inspect(this).toReport());
 
         PackageManager pm = getPackageManager();
         boolean vkLevel = pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL);
@@ -120,6 +126,15 @@ public final class MainActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    private void publishRendererResult(TextView status, String result, int generation) {
+        runOnUiThread(() -> {
+            if (!activityDestroyed && generation == surfaceGeneration.get()
+                    && !isFinishing() && !isDestroyed()) {
+                status.setText(result);
+            }
+        });
     }
 
     @Override protected void onDestroy() {
