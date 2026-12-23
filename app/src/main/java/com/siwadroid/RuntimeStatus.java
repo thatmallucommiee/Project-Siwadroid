@@ -26,11 +26,7 @@ public final class RuntimeStatus {
         File box64 = firstExisting(
                 new File(rootfs, "usr/bin/box64"),
                 new File(rootfs, "usr/local/bin/box64"));
-        File wine = firstExisting(
-                new File(rootfs, "opt/wine/bin/wine64"),
-                new File(rootfs, "opt/wine/bin/wine"),
-                new File(rootfs, "usr/bin/wine64"),
-                new File(rootfs, "usr/bin/wine"));
+        File wine = findWineExecutable(rootfs);
         File proot = firstExisting(
                 new File(base, "bin/proot"),
                 new File(rootfs, "usr/bin/proot"));
@@ -69,6 +65,28 @@ public final class RuntimeStatus {
         out.append(String.format(Locale.US, "\nRuntime components detected: %d/%d", present, components.length));
         out.append("\nA detected file is not proof that the component runs; each stage requires an execution test.");
         return out.toString();
+    }
+
+    private static File findWineExecutable(File rootfs) {
+        File direct = firstExisting(
+                new File(rootfs, "opt/wine/bin/wine64"),
+                new File(rootfs, "opt/wine/bin/wine"),
+                new File(rootfs, "usr/bin/wine64"),
+                new File(rootfs, "usr/bin/wine"));
+        if (direct != null) return direct;
+
+        // Winlator keeps versioned Wine installations under opt/installed-wine.
+        File installed = new File(rootfs, "opt/installed-wine");
+        File[] versions = installed.listFiles();
+        if (versions == null) return null;
+        for (File version : versions) {
+            if (!version.isDirectory()) continue;
+            File candidate = firstExisting(
+                    new File(version, "bin/wine64"),
+                    new File(version, "bin/wine"));
+            if (candidate != null && candidate.isFile()) return candidate;
+        }
+        return null;
     }
 
     private static File firstExisting(File... candidates) {
