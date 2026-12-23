@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A restrained desert-sun and obelisk mark, drawn in aged gold. -->
+    <path
+        android:fillColor="#C5A15A"
+        android:pathData="M54,23 A9,9 0,1 0,54,41 A9,9 0,1 0,54,23 Z" />
+    <path
+        android:fillColor="#D1B477"
+        android:pathData="M54,45 L62,78 L58,78 L58,84 L50,84 L50,78 L46,78 Z" />
+    <path
+        android:fillColor="#8D713F"
+        android:pathData="M50,78 L58,78 L58,81 L50,81 Z" />
+    <path
+        android:fillColor="#C5A15A"
+        android:pathData="M20,82 C29,75 37,72 46,72 L46,75 C37,75 30,78 23,84 L20,84 Z" />
+    <path
+        android:fillColor="#C5A15A"
+        android:pathData="M62,72 C72,72 80,75 88,82 L85,84 C78,78 70,75 62,75 Z" />
+    <path
+        android:fillColor="#8D713F"
+        android:pathData="M37,88 L71,88 L74,91 L34,91 Z" />
+</vector>
