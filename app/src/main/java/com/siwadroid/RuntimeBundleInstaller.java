@@ -581,12 +581,17 @@ public final class RuntimeBundleInstaller {
     private static void chmod(File file, int mode) {
         try {
             Os.chmod(file.getAbsolutePath(), mode & 07777);
-        } catch (ErrnoException | SecurityException ignored) {
-            // Android filesystems can restrict special permission bits. Executable
-            // files still get the basic owner execute bit where supported.
-            if ((mode & 0100) != 0) file.setExecutable(true, true);
-            if ((mode & 0400) != 0) file.setReadable(true, true);
-            if ((mode & 0200) != 0) file.setWritable(true, true);
+        } catch (ErrnoException | RuntimeException ignored) {
+            // Android filesystems can restrict permission changes. The Android
+            // Os class is also stubbed in local JVM tests, so keep a File API
+            // fallback for those environments.
+            try {
+                if ((mode & 0100) != 0) file.setExecutable(true, true);
+                if ((mode & 0400) != 0) file.setReadable(true, true);
+                if ((mode & 0200) != 0) file.setWritable(true, true);
+            } catch (SecurityException ignoredAgain) {
+                // Leave the safe app-filesystem defaults in place.
+            }
         }
     }
 
