@@ -159,7 +159,7 @@ public final class OriginsActivity extends MainActivity {
         page.addView(eyebrow, fullWidth());
 
         TextView title = new TextView(this);
-        title.setText("ASSASSIN'S CREED\\nORIGINS");
+        title.setText("ASSASSIN'S CREED\nORIGINS");
         title.setTextColor(Color.WHITE);
         title.setTextSize(27);
         title.setLineSpacing(0, 0.92f);
@@ -305,6 +305,7 @@ public final class OriginsActivity extends MainActivity {
             runtimeStatus.setText("Installing the Linux runtime. Keep SiwaDroid open during first setup.");
         }
 
+        boolean runtimeReady = originsContainer != null;
         playButton.setEnabled(gameReady && runtimeReady && !launching);
         playButton.setAlpha(playButton.isEnabled() ? 1.0f : 0.42f);
     }
