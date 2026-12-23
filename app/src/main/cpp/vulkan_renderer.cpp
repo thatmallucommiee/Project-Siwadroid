@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -174,6 +175,19 @@ static const SceneVertex kCubeVertices[] = {
     {{ 0.8f,-0.8f, 0.8f},{0.15f,0.85f,0.85f}}, {{ 0.8f,-0.8f,-0.8f},{0.20f,0.70f,0.85f}},
     {{ 0.8f, 0.8f,-0.8f},{0.15f,0.60f,0.75f}}, {{ 0.8f, 0.8f, 0.8f},{0.20f,0.90f,0.90f}}
 };
+
+static std::array<float, 16> multiplyMatrix(const std::array<float, 16>& left,
+                                                const std::array<float, 16>& right) {
+    std::array<float, 16> result{};
+    for (uint32_t column = 0; column < 4; ++column) {
+        for (uint32_t row = 0; row < 4; ++row) {
+            for (uint32_t k = 0; k < 4; ++k) {
+                result[column * 4 + row] += left[k * 4 + row] * right[column * 4 + k];
+            }
+        }
+    }
+    return result;
+}
 
 static const uint16_t kCubeIndices[] = {
      0, 1, 2, 2, 3, 0,  4, 5, 6, 6, 7, 4,
@@ -723,14 +737,31 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     const float farPlane = 10.0f;
     const float focalLength = 1.8f;
     const float aspect = static_cast<float>(extent.width) / static_cast<float>(extent.height);
-    const std::array<float, 16> mvp = {
+    const float yaw = 0.62f;
+    const float pitch = 0.42f;
+    const float cy = std::cos(yaw), sy = std::sin(yaw);
+    const float cx = std::cos(pitch), sx = std::sin(pitch);
+    const std::array<float, 16> projection = {
         focalLength / aspect, 0.0f, 0.0f, 0.0f,
         0.0f, focalLength, 0.0f, 0.0f,
         0.0f, 0.0f, farPlane / (nearPlane - farPlane), -1.0f,
-        0.0f, 0.0f,
-        (3.0f * farPlane / (farPlane - nearPlane)) + (farPlane * nearPlane / (nearPlane - farPlane)),
-        3.0f
+        0.0f, 0.0f, (farPlane * nearPlane) / (nearPlane - farPlane), 0.0f
     };
+    const std::array<float, 16> translation = {
+        1.0f,0.0f,0.0f,0.0f, 0.0f,1.0f,0.0f,0.0f,
+        0.0f,0.0f,1.0f,0.0f, 0.0f,0.0f,-3.0f,1.0f
+    };
+    const std::array<float, 16> rotateY = {
+        cy,0.0f,-sy,0.0f, 0.0f,1.0f,0.0f,0.0f,
+        sy,0.0f,cy,0.0f, 0.0f,0.0f,0.0f,1.0f
+    };
+    const std::array<float, 16> rotateX = {
+        1.0f,0.0f,0.0f,0.0f, 0.0f,cx,sx,0.0f,
+        0.0f,-sx,cx,0.0f, 0.0f,0.0f,0.0f,1.0f
+    };
+    const std::array<float, 16> modelView = multiplyMatrix(
+        translation, multiplyMatrix(rotateY, rotateX));
+    const std::array<float, 16> mvp = multiplyMatrix(projection, modelView);
 
     for (uint32_t i = 0; i < swapchainImageCount; ++i) {
         VkCommandBufferBeginInfo commandBegin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
