@@ -50,6 +50,22 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
         ANativeWindow_release(window);
     };
 
+    uint32_t instanceExtCount = 0;
+    VkResult r = vkEnumerateInstanceExtensionProperties(nullptr, &instanceExtCount, nullptr);
+    if (r != VK_SUCCESS || instanceExtCount == 0) {
+        message = fail("vkEnumerateInstanceExtensionProperties", r);
+        cleanup();
+        return env->NewStringUTF(message.c_str());
+    }
+    std::vector<VkExtensionProperties> instanceExtensions(instanceExtCount);
+    r = vkEnumerateInstanceExtensionProperties(nullptr, &instanceExtCount, instanceExtensions.data());
+    if (r != VK_SUCCESS || !hasExt(instanceExtensions, VK_KHR_SURFACE_EXTENSION_NAME)
+            || !hasExt(instanceExtensions, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)) {
+        message = "Renderer: required Vulkan surface extensions are unavailable.";
+        cleanup();
+        return env->NewStringUTF(message.c_str());
+    }
+
     const char* instanceExts[] = {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
     VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     ai.pApplicationName = "SiwaDroid Vulkan Renderer";
@@ -58,7 +74,7 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     ici.pApplicationInfo = &ai;
     ici.enabledExtensionCount = 2;
     ici.ppEnabledExtensionNames = instanceExts;
-    VkResult r = vkCreateInstance(&ici, nullptr, &instance);
+    r = vkCreateInstance(&ici, nullptr, &instance);
     if (r != VK_SUCCESS) { message = fail("vkCreateInstance", r); cleanup(); return env->NewStringUTF(message.c_str()); }
 
     auto createAndroidSurface = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(
@@ -80,18 +96,19 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     uint32_t queueFamily = UINT32_MAX;
     for (auto p : physicals) {
         uint32_t ec = 0;
-        vkEnumerateDeviceExtensionProperties(p, nullptr, &ec, nullptr);
+        VkResult extensionResult = vkEnumerateDeviceExtensionProperties(p, nullptr, &ec, nullptr);
+        if (extensionResult != VK_SUCCESS || ec == 0) continue;
         std::vector<VkExtensionProperties> exts(ec);
-        if (ec) vkEnumerateDeviceExtensionProperties(p, nullptr, &ec, exts.data());
-        if (!hasExt(exts, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) continue;
+        extensionResult = vkEnumerateDeviceExtensionProperties(p, nullptr, &ec, exts.data());
+        if (extensionResult != VK_SUCCESS || !hasExt(exts, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) continue;
         uint32_t qc = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(p, &qc, nullptr);
         std::vector<VkQueueFamilyProperties> qs(qc);
         if (qc) vkGetPhysicalDeviceQueueFamilyProperties(p, &qc, qs.data());
         for (uint32_t q = 0; q < qc; ++q) {
             VkBool32 present = VK_FALSE;
-            vkGetPhysicalDeviceSurfaceSupportKHR(p, q, surface, &present);
-            if ((qs[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) && present) {
+            VkResult supportResult = vkGetPhysicalDeviceSurfaceSupportKHR(p, q, surface, &present);
+            if (supportResult == VK_SUCCESS && (qs[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) && present) {
                 physical = p; queueFamily = q; break;
             }
         }
@@ -103,15 +120,39 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &caps);
     if (r != VK_SUCCESS) { message = fail("surface capabilities", r); cleanup(); return env->NewStringUTF(message.c_str()); }
     uint32_t formatCount = 0, modeCount = 0;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &formatCount, nullptr);
-    vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &modeCount, nullptr);
+    r = vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &formatCount, nullptr);
+    if (r != VK_SUCCESS) { message = fail("surface format query", r); cleanup(); return env->NewStringUTF(message.c_str()); }
+    r = vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &modeCount, nullptr);
+    if (r != VK_SUCCESS) { message = fail("present mode query", r); cleanup(); return env->NewStringUTF(message.c_str()); }
     if (!formatCount || !modeCount) { message = "Renderer: Android surface exposes no swapchain formats or present modes."; cleanup(); return env->NewStringUTF(message.c_str()); }
     std::vector<VkSurfaceFormatKHR> formats(formatCount);
     std::vector<VkPresentModeKHR> modes(modeCount);
-    vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &formatCount, formats.data());
-    vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &modeCount, modes.data());
+    r = vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &formatCount, formats.data());
+    if (r != VK_SUCCESS || formats.empty()) { message = fail("surface format enumeration", r); cleanup(); return env->NewStringUTF(message.c_str()); }
+    r = vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &modeCount, modes.data());
+    if (r != VK_SUCCESS || modes.empty()) { message = fail("present mode enumeration", r); cleanup(); return env->NewStringUTF(message.c_str()); }
     VkSurfaceFormatKHR chosen = formats[0];
-    for (const auto& f : formats) if (f.format == VK_FORMAT_R8G8B8A8_UNORM || f.format == VK_FORMAT_B8G8R8A8_UNORM) { chosen = f; break; }
+    if (formats.size() == 1 && formats[0].format == VK_FORMAT_UNDEFINED) {
+        chosen.format = VK_FORMAT_B8G8R8A8_UNORM;
+    } else {
+        for (const auto& f : formats) {
+            if (f.format == VK_FORMAT_B8G8R8A8_UNORM || f.format == VK_FORMAT_R8G8B8A8_UNORM
+                    || f.format == VK_FORMAT_B8G8R8A8_SRGB || f.format == VK_FORMAT_R8G8B8A8_SRGB) {
+                chosen = f;
+                break;
+            }
+        }
+    }
+    if (!(caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) {
+        message = "Renderer: swapchain images cannot be used as color attachments.";
+        cleanup();
+        return env->NewStringUTF(message.c_str());
+    }
+    if (std::find(modes.begin(), modes.end(), VK_PRESENT_MODE_FIFO_KHR) == modes.end()) {
+        message = "Renderer: required FIFO presentation mode is unavailable.";
+        cleanup();
+        return env->NewStringUTF(message.c_str());
+    }
     VkExtent2D extent = caps.currentExtent;
     if (extent.width == UINT32_MAX) {
         extent.width = std::clamp(static_cast<uint32_t>(ANativeWindow_getWidth(window)), caps.minImageExtent.width, caps.maxImageExtent.width);
@@ -135,8 +176,20 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     if (caps.maxImageCount && imageCount > caps.maxImageCount) imageCount = caps.maxImageCount;
     VkCompositeAlphaFlagBitsKHR alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     if (!(caps.supportedCompositeAlpha & alpha)) {
-        const VkCompositeAlphaFlagBitsKHR options[] = {VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR};
-        for (auto option : options) if (caps.supportedCompositeAlpha & option) { alpha = option; break; }
+        const VkCompositeAlphaFlagBitsKHR options[] = {
+            VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+        };
+        bool selectedAlpha = false;
+        for (auto option : options) {
+            if (caps.supportedCompositeAlpha & option) { alpha = option; selectedAlpha = true; break; }
+        }
+        if (!selectedAlpha) {
+            message = "Renderer: surface exposes no supported composite-alpha mode.";
+            cleanup();
+            return env->NewStringUTF(message.c_str());
+        }
     }
     VkSwapchainCreateInfoKHR sw{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     sw.surface = surface; sw.minImageCount = imageCount; sw.imageFormat = chosen.format; sw.imageColorSpace = chosen.colorSpace;
@@ -147,9 +200,11 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     if (r != VK_SUCCESS) { message = fail("vkCreateSwapchainKHR", r); cleanup(); return env->NewStringUTF(message.c_str()); }
 
     uint32_t imageN = 0;
-    vkGetSwapchainImagesKHR(device, swapchain, &imageN, nullptr);
+    r = vkGetSwapchainImagesKHR(device, swapchain, &imageN, nullptr);
+    if (r != VK_SUCCESS || imageN == 0) { message = fail("swapchain image count", r); cleanup(); return env->NewStringUTF(message.c_str()); }
     std::vector<VkImage> images(imageN);
-    vkGetSwapchainImagesKHR(device, swapchain, &imageN, images.data());
+    r = vkGetSwapchainImagesKHR(device, swapchain, &imageN, images.data());
+    if (r != VK_SUCCESS || imageN == 0) { message = fail("swapchain image enumeration", r); cleanup(); return env->NewStringUTF(message.c_str()); }
     views.resize(imageN);
     for (uint32_t i = 0; i < imageN; ++i) {
         VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
@@ -189,7 +244,8 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     if (r != VK_SUCCESS) { message = fail("vkAllocateCommandBuffers", r); cleanup(); return env->NewStringUTF(message.c_str()); }
     for (uint32_t i = 0; i < imageN; ++i) {
         VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-        vkBeginCommandBuffer(commands[i], &bi);
+        r = vkBeginCommandBuffer(commands[i], &bi);
+        if (r != VK_SUCCESS) { message = fail("vkBeginCommandBuffer", r); cleanup(); return env->NewStringUTF(message.c_str()); }
         VkClearValue clear{}; clear.color = {{0.035f, 0.075f, 0.13f, 1.0f}};
         VkRenderPassBeginInfo rbi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
         rbi.renderPass = renderPass; rbi.framebuffer = framebuffers[i]; rbi.renderArea.extent = extent;
@@ -204,8 +260,9 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     if (r == VK_SUCCESS) r = vkCreateSemaphore(device, &sem, nullptr, &rendered);
     if (r != VK_SUCCESS) { message = fail("vkCreateSemaphore", r); cleanup(); return env->NewStringUTF(message.c_str()); }
     uint32_t imageIndex = 0;
-    r = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &imageIndex);
+    r = vkAcquireNextImageKHR(device, swapchain, 5ULL * 1000ULL * 1000ULL * 1000ULL, acquired, VK_NULL_HANDLE, &imageIndex);
     if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) { message = fail("vkAcquireNextImageKHR", r); cleanup(); return env->NewStringUTF(message.c_str()); }
+    if (imageIndex >= commands.size()) { message = "Renderer: acquired image index is outside the swapchain command-buffer range."; cleanup(); return env->NewStringUTF(message.c_str()); }
     VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     submit.waitSemaphoreCount = 1; submit.pWaitSemaphores = &acquired; submit.pWaitDstStageMask = &waitStage;
@@ -218,12 +275,16 @@ Java_com_siwadroid_MainActivity_nativeRenderFrame(JNIEnv* env, jclass, jobject s
     present.swapchainCount = 1; present.pSwapchains = &swapchain; present.pImageIndices = &imageIndex;
     r = vkQueuePresentKHR(queue, &present);
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) {
-        vkQueueWaitIdle(queue);
-        message = "VULKAN RENDER TEST: PASS\nRendered and presented a GPU-cleared frame to the Android surface.\nSurface: "
+        VkResult idleResult = vkQueueWaitIdle(queue);
+        if (idleResult != VK_SUCCESS) {
+            message = fail("vkQueueWaitIdle", idleResult);
+        } else {
+            message = "VULKAN RENDER TEST: PASS\nRendered and presented a GPU-cleared frame to the Android surface.\nSurface: "
             + std::to_string(extent.width) + " x " + std::to_string(extent.height)
             + "\nSwapchain images: " + std::to_string(imageN)
             + "\nFormat: " + std::to_string(chosen.format)
             + "\nThis validates surface presentation and a clear render pass; it is not yet a textured 3D scene.";
+        }
     } else message = fail("vkQueuePresentKHR", r);
     cleanup();
     return env->NewStringUTF(message.c_str());
