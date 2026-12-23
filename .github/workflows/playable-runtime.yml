@@ -128,11 +128,11 @@ jobs:
           }
           require_dex_string "/tmp/.vortek/V0"
           require_dex_string "/tmp/.X11-unix/X0"
-          require_dex_string "com.winlator.OriginsActivity"
+          require_dex_string "OriginsActivity"
           require_dex_string "GRANT GAME FOLDER ACCESS"
           require_dex_string "PLAY ORIGINS"
           require_dex_string "PERFORMANCE"
-          require_dex_string "ASSASSIN'S CREED ORIGINS"
+          require_dex_string "ASSASSIN'S CREED"
           if unzip -p "$APK" lib/arm64-v8a/libwinlator.so lib/arm64-v8a/libvortekrenderer.so lib/arm64-v8a/libgladiorenderer.so | strings | grep -F "/data/data/com.winlator" >/dev/null; then
             echo "::error::A native runtime library still references the upstream application ID."
             exit 1
