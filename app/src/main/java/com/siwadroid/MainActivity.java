@@ -46,6 +46,7 @@ public final class MainActivity extends Activity {
     private final AtomicInteger surfaceGeneration = new AtomicInteger(0);
     private final AtomicBoolean renderInFlight = new AtomicBoolean(false);
     private final AtomicBoolean probeInFlight = new AtomicBoolean(false);
+    private final AtomicBoolean runtimeInstallInFlight = new AtomicBoolean(false);
     private final GameInputBridge gameInputBridge = new GameInputBridge();
     private final AndroidController androidController = new AndroidController(gameInputBridge);
     private volatile boolean activityDestroyed;
@@ -55,6 +56,7 @@ public final class MainActivity extends Activity {
     private TextView diagnosticsStatus;
     private Button renderButton;
     private Button refreshButton;
+    private Button runtimeInstallButton;
     private SurfaceView renderSurface;
     private TextView inputStatus;
     private TextView libraryStatus;
@@ -465,6 +467,15 @@ public final class MainActivity extends Activity {
         addSection(root, "SELECTED FOLDER", selectedGameFolder == null ? "No folder selected." : selectedGameFolder);
         libraryStatus = body("Select a folder to scan for ACOrigins.exe.");
         root.addView(libraryStatus);
+
+        addSection(root, "BASE RUNTIME", "Install the pinned ARM64 Linux/glibc rootfs and Box64 bundle into app-private storage. Approx. 67 MiB download plus extraction space. This does not install or launch the game.");
+        runtimeInstallButton = actionButton("INSTALL / REPAIR ARM64 BASE RUNTIME");
+        root.addView(runtimeInstallButton, matchWrap());
+        boolean arm64Host = false;
+        for (String abi : Build.SUPPORTED_ABIS) arm64Host |= "arm64-v8a".equals(abi);
+        runtimeInstallButton.setEnabled(arm64Host && !runtimeInstallInFlight.get());
+        if (!arm64Host) runtimeInstallButton.setText("ARM64 RUNTIME NOT AVAILABLE FOR THIS DEVICE");
+        runtimeInstallButton.setOnClickListener(v -> startBaseRuntimeInstall());
         Button scan = actionButton("SCAN FOR ACORIGINS.EXE");
         root.addView(scan, matchWrap());
         scan.setOnClickListener(v -> scanSelectedGameFolder());
@@ -485,6 +496,44 @@ public final class MainActivity extends Activity {
         addSection(root, "RUNTIME COMPONENT READINESS", RuntimeStatus.report(this));
         addSection(root, "LAUNCH STATUS", "Executable discovery is not game execution. A complete runtime and working graphics translation path are still required.");
         if (selectedGameFolder != null) scanSelectedGameFolder();
+    }
+
+    private void startBaseRuntimeInstall() {
+        if (libraryStatus == null || !runtimeInstallInFlight.compareAndSet(false, true)) return;
+        final TextView target = libraryStatus;
+        final Button button = runtimeInstallButton;
+        if (button != null) button.setEnabled(false);
+        target.setText("Preparing verified ARM64 runtime downloads...");
+        try {
+            worker.execute(() -> {
+                RuntimeBundleInstaller.InstallResult result =
+                        RuntimeBundleInstaller.installBaseRuntime(this, (stage, completed, total) -> {
+                            runOnUiThread(() -> {
+                                if (activityDestroyed || libraryStatus != target) return;
+                                String progress;
+                                if (total > 0) {
+                                    int percent = (int) Math.min(100, (completed * 100L) / total);
+                                    progress = percent + "%  /  " + (completed / (1024L * 1024L))
+                                            + " of " + (total / (1024L * 1024L)) + " MiB";
+                                } else {
+                                    progress = (completed / (1024L * 1024L)) + " MiB extracted";
+                                }
+                                target.setText(stage + "\\n" + progress);
+                            });
+                        });
+                runtimeInstallInFlight.set(false);
+                runOnUiThread(() -> {
+                    if (activityDestroyed || libraryStatus != target) return;
+                    target.setText((result.success ? "BASE RUNTIME INSTALLED\\n" : "BASE RUNTIME INSTALL FAILED\\n")
+                            + result.message + "\\n\\n" + RuntimeStatus.report(this));
+                    if (runtimeInstallButton != null) runtimeInstallButton.setEnabled(true);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            runtimeInstallInFlight.set(false);
+            if (button != null) button.setEnabled(true);
+            target.setText("Runtime installer could not start because the app is shutting down.");
+        }
     }
 
     private void scanSelectedGameFolder() {
