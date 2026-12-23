@@ -472,8 +472,15 @@ public final class RuntimeBundleInstaller {
     }
 
     private static void deleteRecursively(File file) {
-        if (file == null || !file.exists()) return;
-        if (file.isDirectory() && !Files.isSymbolicLink(file.toPath())) {
+        if (file == null) return;
+        // Check symlinks before exists(): a dangling symlink returns false from
+        // File.exists(), but still needs to be removed during rollback/cleanup.
+        if (Files.isSymbolicLink(file.toPath())) {
+            try { Files.deleteIfExists(file.toPath()); } catch (IOException ignored) { }
+            return;
+        }
+        if (!file.exists()) return;
+        if (file.isDirectory()) {
             File[] children = file.listFiles();
             if (children != null) for (File child : children) deleteRecursively(child);
         }
