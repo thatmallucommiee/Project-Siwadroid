@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Prepare the pinned Winlator runtime engine as a SiwaDroid-branded application.
+
+This script patches a clean checkout of brunodev85/winlator-app at the exact
+commit documented in docs/PLAYABLE_ENGINE.md. It deliberately leaves upstream
+Java package names intact (com.winlator) while changing the Android package ID.
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+
+PINNED_COMMIT = "94a5a4ee02a775705d421fa45f05110baf4bcf0d"
+
+
+def replace_once(path: pathlib.Path, old: str, new: str, label: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if new in text:
+        return
+    if old not in text:
+        raise RuntimeError(f"Expected patch anchor missing in {path}: {label}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: prepare_siwadroid_runtime.py <winlator-app-checkout>")
+
+    root = pathlib.Path(sys.argv[1]).resolve()
+    app = root / "app"
+    if not (app / "src/main/java/com/winlator/MainActivity.java").is_file():
+        raise RuntimeError(f"Not a Winlator app checkout: {root}")
+
+    # The source checkout is pinned by the workflow; refuse an accidental drift.
+    import subprocess
+    commit = subprocess.check_output(
+        ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if commit != PINNED_COMMIT:
+        raise RuntimeError(f"Unexpected Winlator source commit: {commit}")
+
+    build_gradle = app / "build.gradle"
+    replace_once(build_gradle, "applicationId 'com.winlator'",
+                 "applicationId 'com.siwadroid'", "application ID")
+    replace_once(build_gradle, "versionCode 34", "versionCode 11", "version code")
+    replace_once(build_gradle, 'versionName "11.3"',
+                 'versionName "1.0.0-alpha.1"', "version name")
+
+    gradle = build_gradle.read_text(encoding="utf-8")
+    if "SIWADROID_KEYSTORE_PATH" not in gradle:
+        marker = """    buildTypes {
+        debug {
+            minifyEnabled true"""
+        replacement = """    signingConfigs {
+        siwadroid {
+            storeFile file(System.getenv("SIWADROID_KEYSTORE_PATH") ?: "siwadroid-release.jks")
+            storePassword System.getenv("SIWADROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("SIWADROID_KEY_ALIAS")
+            keyPassword System.getenv("SIWADROID_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (System.getenv("SIWADROID_KEYSTORE_PATH")) {
+                signingConfig signingConfigs.siwadroid
+            }
+            minifyEnabled true"""
+        if marker not in gradle:
+            raise RuntimeError("Winlator debug build type changed; cannot apply signing patch")
+        gradle = gradle.replace(marker, replacement, 1)
+        build_gradle.write_text(gradle, encoding="utf-8")
+
+    # Give SiwaDroid its own Android content-provider authority and private path.
+    manifest = app / "src/main/AndroidManifest.xml"
+    replace_once(manifest, 'android:authorities="com.winlator.FileProvider"',
+                 'android:authorities="${applicationId}.FileProvider"',
+                 "FileProvider authority")
+
+    strings = app / "src/main/res/values/strings.xml"
+    replace_once(strings, "<string name=\"app_name\">Winlator</string>",
+                 "<string name=\"app_name\">SiwaDroid</string>", "launcher label")
+
+    app_utils = app / "src/main/java/com/winlator/core/AppUtils.java"
+    replace_once(app_utils,
+                 'public static final String INTERNAL_STORAGE = "/data/data/com.winlator/storage";',
+                 'public static final String INTERNAL_STORAGE = "/data/data/com.siwadroid/storage";',
+                 "private internal-storage path")
+
+    file_utils = app / "src/main/java/com/winlator/core/FileUtils.java"
+    replace_once(file_utils, '"com.winlator.FileProvider"',
+                 'activity.getPackageName()+".FileProvider"',
+                 "FileProvider URI authority")
+
+    # A lower render target is the default for the Mali G615 performance tier.
+    container = app / "src/main/java/com/winlator/container/Container.java"
+    replace_once(container, 'public static final String DEFAULT_SCREEN_SIZE = "1280x720";',
+                 'public static final String DEFAULT_SCREEN_SIZE = "960x540";',
+                 "default game resolution")
+
+    # The first container becomes a ready-to-configure Origins profile. It uses
+    # the upstream non-Adreno Vortek selection, DXVK and Box64 PERFORMANCE preset.
+    fragment = app / "src/main/java/com/winlator/ContainersFragment.java"
+    source = fragment.read_text(encoding="utf-8")
+
+    required_imports = [
+        "import android.os.Handler;",
+        "import android.os.Looper;",
+        "import android.widget.Toast;",
+        "import com.winlator.box64.Box64Preset;",
+        "import com.winlator.container.DXWrappers;",
+        "import com.winlator.container.GraphicsDrivers;",
+        "import org.json.JSONException;",
+        "org.json.JSONObject;",
+        "import com.winlator.core.StringUtils;",
+        "import com.winlator.core.FileUtils;",
+        "import java.io.File;",
+    ]
+    for item in required_imports:
+        import_line = item if item.startswith("import ") else "import " + item
+        if import_line not in source:
+            # Add imports after the existing package/import section.
+            package_end = source.find("\n\n")
+            if package_end < 0:
+                raise RuntimeError("Could not locate package declaration in ContainersFragment")
+            source = source[:package_end+2] + import_line + "\n" + source[package_end+2:]
+
+    field_anchor = "    private PreloaderDialog preloaderDialog;"
+    fields = """    private PreloaderDialog preloaderDialog;
+    private final Handler originsBootstrapHandler = new Handler(Looper.getMainLooper());
+    private boolean originsBootstrapInProgress;
+    private int originsBootstrapAttempts;
+    private final Runnable originsBootstrap = new Runnable() {
+        @Override public void run() {
+            if (!isAdded() || manager == null) return;
+            if (!RootFS.find(getContext()).isValid()) {
+                if (++originsBootstrapAttempts < 600) {
+                    originsBootstrapHandler.postDelayed(this, 1500L);
+                }
+                return;
+            }
+            if (!manager.getContainers().isEmpty() || originsBootstrapInProgress) return;
+
+            originsBootstrapInProgress = true;
+            try {
+                JSONObject data = new JSONObject();
+                data.put("name", "SiwaDroid - Assassin's Creed Origins");
+                data.put("screenSize", "960x540");
+                data.put("graphicsDriver", GraphicsDrivers.getDefaultDriver(getContext()));
+                data.put("dxwrapper", DXWrappers.DXVK);
+                data.put("box64Preset", Box64Preset.PERFORMANCE);
+                data.put("extraData", new JSONObject());
+                manager.createContainerAsync(data, container -> {
+                    originsBootstrapInProgress = false;
+                    if (!isAdded()) return;
+                    if (container != null) {
+                        createOriginsShortcut(container);
+                        loadContainersList();
+                        Toast.makeText(getContext(),
+                                "Origins profile ready. Place your licensed game folder in Download/Assassin's Creed Origins.",
+                                Toast.LENGTH_LONG).show();
+                    } else {
+                        emptyTextView.setText("Could not create the Origins profile. Use + to retry.");
+                    }
+                });
+            } catch (JSONException error) {
+                originsBootstrapInProgress = false;
+                emptyTextView.setText("Could not configure the Origins profile.");
+            }
+        }
+    };
+"""
+    if "private final Runnable originsBootstrap" not in source:
+        if field_anchor not in source:
+            raise RuntimeError("ContainersFragment bootstrap field anchor missing")
+        source = source.replace(field_anchor, fields, 1)
+
+    method_anchor = "    private void loadContainersList() {"
+    method = """    private void createOriginsShortcut(com.winlator.container.Container container) {
+        File desktop = new File(container.getUserDir(), "Desktop");
+        if (!desktop.isDirectory() && !desktop.mkdirs()) return;
+        File shortcut = new File(desktop, "Assassin's Creed Origins.desktop");
+        String gamePath = StringUtils.escapeDOSPath(
+                "D:\\Assassin's Creed Origins\\ACOrigins.exe");
+        String contents = "[Desktop Entry]\\n"
+                + "Name=Assassin's Creed Origins\\n"
+                + "Exec=wine " + gamePath + "\\n"
+                + "Type=Application\\n\\n"
+                + "[Extra Data]\\n"
+                + "graphicsDriver=" + GraphicsDrivers.getDefaultDriver(getContext()) + "\\n"
+                + "dxwrapper=dxvk\\n"
+                + "screenSize=960x540\\n";
+        FileUtils.writeString(shortcut, contents);
+    }
+
+"""
+    if "private void createOriginsShortcut" not in source:
+        if method_anchor not in source:
+            raise RuntimeError("ContainersFragment shortcut insertion anchor missing")
+        source = source.replace(method_anchor, method+method_anchor, 1)
+
+    old_load = """        recyclerView.setAdapter(new ContainersAdapter(containers));
+        if (containers.isEmpty()) emptyTextView.setVisibility(View.VISIBLE);"""
+    new_load = """        recyclerView.setAdapter(new ContainersAdapter(containers));
+        emptyTextView.setVisibility(containers.isEmpty() ? View.VISIBLE : View.GONE);"""
+    if new_load not in source:
+        if old_load not in source:
+            raise RuntimeError("ContainersFragment list-refresh anchor missing")
+        source = source.replace(old_load, new_load, 1)
+
+    on_create_anchor = "    @Override\n    public void onCreateOptionsMenu(Menu menu, MenuInflater menuInflater) {"
+    lifecycle = """    @Override
+    public void onResume() {
+        super.onResume();
+        originsBootstrapHandler.removeCallbacks(originsBootstrap);
+        originsBootstrapAttempts = 0;
+        originsBootstrapHandler.post(originsBootstrap);
+    }
+
+    @Override
+    public void onPause() {
+        originsBootstrapHandler.removeCallbacks(originsBootstrap);
+        super.onPause();
+    }
+
+"""
+    if "public void onResume()" not in source:
+        if on_create_anchor not in source:
+            raise RuntimeError("ContainersFragment lifecycle insertion anchor missing")
+        source = source.replace(on_create_anchor, lifecycle+on_create_anchor, 1)
+
+    fragment.write_text(source, encoding="utf-8")
+
+    print("Prepared SiwaDroid engine from pinned Winlator source.")
+    print("Package: com.siwadroid | Version: 1.0.0-alpha.1 | Default game profile: Origins")
+
+
+if __name__ == "__main__":
+    main()
