@@ -6,13 +6,15 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.graphics.Typeface;
-import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends Activity {
     static {
@@ -22,6 +24,9 @@ public final class MainActivity extends Activity {
 
     private static native String nativeVulkanReport();
     private static native String nativeRenderFrame(android.view.Surface surface);
+    private final ExecutorService renderExecutor = Executors.newSingleThreadExecutor();
+    private final AtomicInteger surfaceGeneration = new AtomicInteger(0);
+    private volatile boolean activityDestroyed = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,7 +45,7 @@ public final class MainActivity extends Activity {
         root.addView(title);
 
         TextView rendererStatus = new TextView(this);
-        rendererStatus.setText("VULKAN RENDER TEST\\nWaiting for Android surface...");
+        rendererStatus.setText("VULKAN RENDER TEST\nWaiting for Android surface...");
         rendererStatus.setTextColor(0xFFD2D5DC);
         rendererStatus.setTextSize(14);
         rendererStatus.setPadding(0, pad / 2, 0, pad / 2);
@@ -52,30 +57,46 @@ public final class MainActivity extends Activity {
         root.addView(rendererStatus);
         renderSurface.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override public void surfaceCreated(SurfaceHolder holder) {
-                rendererStatus.setText("VULKAN RENDER TEST\\nSurface created. Preparing GPU...");
+                surfaceGeneration.incrementAndGet();
+                rendererStatus.setText("VULKAN RENDER TEST\nSurface created. Preparing GPU...");
             }
             @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-                try {
-                    rendererStatus.setText(nativeRenderFrame(holder.getSurface()));
-                } catch (UnsatisfiedLinkError e) {
-                    rendererStatus.setText("Renderer native library unavailable.");
-                } catch (Exception e) {
-                    rendererStatus.setText("Renderer error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+                final int generation = surfaceGeneration.get();
+                final android.view.Surface surface = holder.getSurface();
+                if (surface == null || !surface.isValid()) {
+                    rendererStatus.setText("Renderer: Android surface is unavailable.");
+                    return;
                 }
+                rendererStatus.setText("VULKAN RENDER TEST\nRunning native GPU test off the UI thread...");
+                renderExecutor.execute(() -> {
+                    final String result;
+                    try {
+                        result = nativeRenderFrame(surface);
+                    } catch (UnsatisfiedLinkError e) {
+                        runOnUiThread(() -> rendererStatus.setText("Renderer native library unavailable."));
+                        return;
+                    } catch (RuntimeException e) {
+                        runOnUiThread(() -> rendererStatus.setText("Renderer error: " + e.getClass().getSimpleName() + ": " + e.getMessage()));
+                        return;
+                    }
+                    runOnUiThread(() -> {
+                        if (!activityDestroyed && generation == surfaceGeneration.get()
+                                && !isFinishing() && !isDestroyed()) {
+                            rendererStatus.setText(result);
+                        }
+                    });
+                });
             }
             @Override public void surfaceDestroyed(SurfaceHolder holder) {
-                rendererStatus.setText("VULKAN RENDER TEST\\nSurface destroyed.");
+                surfaceGeneration.incrementAndGet();
+                rendererStatus.setText("VULKAN RENDER TEST\nSurface destroyed.");
             }
         });
 
         addSection(root, "DEVICE", "Model: " + Build.MANUFACTURER + " " + Build.MODEL
             + "\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
             + "\nSupported ABIs: " + join(Build.SUPPORTED_ABIS));
-
-        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
-        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(memory);
-        addSection(root, "MEMORY", String.format(Locale.US, "Total RAM: %.2f GB\nAvailable RAM: %.2f GB",
-            memory.totalMem / 1073741824.0, memory.availMem / 1073741824.0));
+        addSection(root, "HOST RUNTIME PROFILE", RuntimeProfile.collect(this));
 
         PackageManager pm = getPackageManager();
         boolean vkLevel = pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL);
@@ -86,17 +107,26 @@ public final class MainActivity extends Activity {
         String report;
         try { report = nativeVulkanReport(); }
         catch (UnsatisfiedLinkError e) { report = "Native Vulkan probe is unavailable in this build."; }
-        catch (Exception e) { report = "Probe error: " + e.getClass().getSimpleName() + ": " + e.getMessage(); }
+        catch (RuntimeException e) { report = "Probe error: " + e.getClass().getSimpleName() + ": " + e.getMessage(); }
         addSection(root, "VULKAN CAPABILITIES / PHYSICAL DEVICE", report);
-
-        addSection(root, "PROJECT STATUS", "Native Android diagnostics: integrated\n"
-            + "Compatibility runtime: not integrated\n"
-            + "Status: experimental — diagnostics only");
+        addSection(root, "COMPATIBILITY STATUS", "Android host diagnostics: integrated\n"
+            + "Vulkan surface presentation: validated on tested device\n"
+            + "CPU translation runtime: not integrated\n"
+            + "Windows API compatibility: not integrated\n"
+            + "Direct3D translation: not integrated\n"
+            + "Game execution: not available yet");
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    @Override protected void onDestroy() {
+        activityDestroyed = true;
+        surfaceGeneration.incrementAndGet();
+        renderExecutor.shutdownNow();
+        super.onDestroy();
     }
 
     private void addSection(LinearLayout root, String heading, String body) {
