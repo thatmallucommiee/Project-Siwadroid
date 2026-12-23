@@ -23,3 +23,14 @@ Box64 is credited to ptitSeb and is MIT-licensed. The licence text is included a
 - **zstd-jni 1.5.6-10** — BSD 2-Clause JNI bindings; the bundled Zstandard native library is distributed under BSD 3-Clause terms. Licence texts: `licenses/ZSTD-JNI-BSD-2-Clause.txt` and `licenses/ZSTANDARD-BSD-3-Clause.txt`. The upstream zstd-jni source repository also includes a GPL-2.0 text for applicable components at `licenses/ZSTD-NATIVE-GPL-2.0.txt`.
 
 No Assassin's Creed game files are included or distributed by SiwaDroid. Users must provide their own licensed game installation.
+
+## Full Android compatibility engine
+
+The optional playable-runtime build clones and modifies the complete Android application source from the same pinned Winlator app commit listed above. This includes its Java X server, Box64 launcher integration, Wine launch pipeline, Vortek and Gladio graphics bridges, ALSA/PulseAudio services, input controls and Direct3D wrapper management. The project source is built from the pinned source revision; it is not copied from a third-party APK.
+
+- Upstream source and LGPL-2.1 licence: `https://github.com/brunodev85/winlator-app/tree/94a5a4ee02a775705d421fa45f05110baf4bcf0d`
+- Vortek renderer code is contained in that source tree under `app/src/main/cpp/vortekrenderer` and is built as part of the ARM64 application.
+- Box64's MIT licence notice remains at `licenses/BOX64-MIT.txt`.
+- The game payload is never downloaded, bundled or redistributed.
+
+SiwaDroid's patcher is `tools/prepare_siwadroid_runtime.py`. It modifies the source checkout during CI, so the exact upstream source remains reproducible and the resulting changed source can be regenerated. Any distributed engine APK must be accompanied by the corresponding modified LGPL-covered source and required notices/source offer under LGPL 2.1. The individual Linux packages in the rootfs retain their own licences; the rootfs package-level licence audit is still outstanding.
