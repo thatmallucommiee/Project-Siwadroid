@@ -52,6 +52,49 @@ android {
             }
         }
     }
+
+    sourceSets {
+        main {
+            res.srcDir(layout.buildDirectory.dir("generated/res/siwadroidLauncher"))
+            assets.exclude("siwadroid-launcher.webp.b64")
+        }
+    }
+}
+
+// The canonical logo is stored in Git as Base64 and decoded into real Android
+// resources before resource merging. This keeps the artwork versioned with source.
+def launcherSource = layout.projectDirectory.file("src/main/assets/siwadroid-launcher.webp.b64")
+def launcherResDir = layout.buildDirectory.dir("generated/res/siwadroidLauncher")
+
+def generateSiwaDroidLauncherAssets = tasks.register("generateSiwaDroidLauncherAssets") {
+    inputs.file(launcherSource)
+    outputs.dir(launcherResDir)
+
+    doLast {
+        if (!launcherSource.asFile.isFile()) {
+            throw new GradleException("SiwaDroid launcher artwork source is missing: ${launcherSource.asFile}")
+        }
+
+        def encoded = launcherSource.asFile.getText("US-ASCII")
+        byte[] imageBytes
+        try {
+            imageBytes = java.util.Base64.getMimeDecoder().decode(encoded)
+        } catch (IllegalArgumentException ex) {
+            throw new GradleException("SiwaDroid launcher artwork source is not valid Base64", ex)
+        }
+
+        def legacyDir = new File(launcherResDir.get().asFile, "mipmap-xxxhdpi")
+        def backgroundDir = new File(launcherResDir.get().asFile, "drawable-nodpi")
+        legacyDir.mkdirs()
+        backgroundDir.mkdirs()
+
+        new File(legacyDir, "ic_launcher.webp").bytes = imageBytes
+        new File(backgroundDir, "siwadroid_launcher_art.webp").bytes = imageBytes
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(generateSiwaDroidLauncherAssets)
 }
 
 dependencies {
