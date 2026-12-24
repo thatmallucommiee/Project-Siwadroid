@@ -43,6 +43,7 @@ add_library(siwadroid_native SHARED
     assets/forge/forge_v28_index.cpp
     assets/forge/forge_resource_blocks.cpp
     assets/forge/forge_jni.cpp
+    gameplay/third_person_controller.cpp
     renderer/vulkan/vulkan_renderer.cpp
     ${SHADER_HEADER}
 )
