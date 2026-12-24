@@ -20,3 +20,7 @@ The current APK is a debug-signed prototype. CI success proves compilation, ARM6
 ## Automated publication gate
 
 The public preview workflow listens for a successful push build on `native-android-port-architecture`. It only publishes when the triggering commit message contains `[public-preview]`. It creates a GitHub prerelease with the APK, SHA-256 checksum, and this status disclosure.
+
+## Release workflow
+
+The publisher checks out the exact source commit before using GitHub CLI, downloads only that successful run's artifact, and includes a SHA-256 checksum.
