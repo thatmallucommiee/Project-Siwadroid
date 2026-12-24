@@ -146,6 +146,67 @@ bool readOriginsForgeV28Entry(const ForgeV28Index& index, ForgeReadAt readAt,
     return true;
 }
 
+bool visitOriginsForgeV28Entries(const ForgeV28Index& index, ForgeReadAt readAt,
+                                 void* readContext, ForgeV28EntryVisitor visitor,
+                                 void* visitorContext, std::string* error) {
+    constexpr std::uint32_t kWindowEntries = 4096U;
+    if (!readAt || !visitor) return fail(error, "Forge entry visitor or read callback is null");
+
+    std::vector<std::uint8_t> offsetBytes;
+    std::vector<std::uint8_t> metadataBytes;
+    std::uint32_t first = 0;
+    while (first < index.entryCount) {
+        const std::uint32_t count = std::min(kWindowEntries, index.entryCount - first);
+        const std::size_t offsetsLength = static_cast<std::size_t>(count) *
+            static_cast<std::size_t>(kOffsetRecordBytes);
+        const std::size_t metadataLength = static_cast<std::size_t>(count) *
+            static_cast<std::size_t>(kMetadataRecordBytes);
+        offsetBytes.resize(offsetsLength);
+        metadataBytes.resize(metadataLength);
+
+        const std::uint64_t offsetAt = index.offsetTableOffset +
+            static_cast<std::uint64_t>(first) * kOffsetRecordBytes;
+        const std::uint64_t metadataAt = index.metadataTableOffset +
+            static_cast<std::uint64_t>(first) * kMetadataRecordBytes;
+        if (!readExact(index.fileSize, readAt, readContext, offsetAt,
+                       offsetBytes.data(), offsetBytes.size(), error) ||
+            !readExact(index.fileSize, readAt, readContext, metadataAt,
+                       metadataBytes.data(), metadataBytes.size(), error)) return false;
+
+        for (std::uint32_t local = 0; local < count; ++local) {
+            const auto* offsetRecord = offsetBytes.data() +
+                static_cast<std::size_t>(local) * static_cast<std::size_t>(kOffsetRecordBytes);
+            const auto* metadataRecord = metadataBytes.data() +
+                static_cast<std::size_t>(local) * static_cast<std::size_t>(kMetadataRecordBytes);
+
+            ForgeV28Entry entry{};
+            entry.index = first + local;
+            entry.resourceOffset = u64(offsetRecord);
+            entry.resourceId = u64(offsetRecord + 8U);
+            entry.storedSize = u32(offsetRecord + 16U);
+            if (entry.storedSize != u32(metadataRecord))
+                return fail(error, "Forge entry size disagrees with metadata record during table scan");
+            if (!inBounds(index.fileSize, entry.resourceOffset, entry.storedSize))
+                return fail(error, "Forge resource payload is outside archive bounds during table scan");
+            entry.umac = u64(metadataRecord + 4U);
+            entry.metadataField40 = u32(metadataRecord + 40U);
+
+            const auto* nameBegin = metadataRecord + 44U;
+            const auto* nameEnd = metadataRecord + 171U;
+            const auto* terminator = std::find(nameBegin, nameEnd, static_cast<std::uint8_t>(0));
+            entry.name.assign(reinterpret_cast<const char*>(nameBegin),
+                              static_cast<std::size_t>(terminator - nameBegin));
+            if (!visitor(visitorContext, entry)) {
+                if (error) error->clear();
+                return true;
+            }
+        }
+        first += count;
+    }
+    if (error) error->clear();
+    return true;
+}
+
 bool findOriginsForgeV28Entry(const ForgeV28Index& index, ForgeReadAt readAt,
                               void* context, std::string_view exactName,
                               ForgeV28Entry* output, std::string* error) {
