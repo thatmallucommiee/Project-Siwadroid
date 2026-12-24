@@ -168,6 +168,26 @@ jobs:
             echo "Unexpected compatibility payload or ABI in APK."
             exit 1
           fi
+      - name: Verify native game-data JNI bridge is exported in the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          NM="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$APK" lib/arm64-v8a/libsiwadroid_native.so > "${RUNNER_TEMP}/libsiwadroid_native.so"
+          test -s "${RUNNER_TEMP}/libsiwadroid_native.so"
+          for symbol in \
+            Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan \
+            Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive \
+            Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount \
+            Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource; do
+            "$NM" -D --defined-only "${RUNNER_TEMP}/libsiwadroid_native.so" | grep -Fq "$symbol" || {
+              echo "Missing exported game-data JNI symbol: $symbol"
+              exit 1
+            }
+          done
+          echo "Origins Forge scan and resource-probe JNI symbols are exported."
       - uses: actions/upload-artifact@v4
         with:
           name: SiwaDroid-Native-Prototype-arm64
