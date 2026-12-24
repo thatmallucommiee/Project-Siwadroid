@@ -1,3 +1,29 @@
+val generateSiwaMeshAsset by tasks.registering {
+    val output = layout.buildDirectory.file("generated/siwamesh/assets/demo.sdm")
+    outputs.file(output)
+    doLast {
+        val vertices = listOf(
+            floatArrayOf(-0.65f,-0.45f,0f,0f,0f,1f,0f,1f),
+            floatArrayOf(0.65f,-0.45f,0f,0f,0f,1f,1f,1f),
+            floatArrayOf(0.65f,0.45f,0f,0f,0f,1f,1f,0f),
+            floatArrayOf(-0.65f,0.45f,0f,0f,0f,1f,0f,0f)
+        )
+        val indices = intArrayOf(0,1,2,0,2,3)
+        val buffer = java.nio.ByteBuffer.allocate(16 + vertices.size * 32 + indices.size * 4)
+            .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        buffer.put(byteArrayOf(0x53,0x44,0x4d,0x31))
+        buffer.putShort(1.toShort())
+        buffer.putShort(0.toShort())
+        buffer.putInt(vertices.size)
+        buffer.putInt(indices.size)
+        vertices.forEach { vertex -> vertex.forEach { buffer.putFloat(it) } }
+        indices.forEach { buffer.putInt(it) }
+        val file = output.get().asFile
+        file.parentFile.mkdirs()
+        file.writeBytes(buffer.array())
+    }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -26,6 +52,8 @@ android {
         }
     }
 
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/siwamesh/assets"))
+
     buildFeatures {
         prefab = true
     }
@@ -51,6 +79,8 @@ android {
         }
     }
 }
+
+tasks.named("preBuild").configure { dependsOn(generateSiwaMeshAsset) }
 
 dependencies {
     implementation("androidx.games:games-activity:4.4.2")
