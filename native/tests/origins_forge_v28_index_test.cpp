@@ -63,6 +63,21 @@ bool check(bool ok,const char* label) {
     if (!ok) std::cerr<<"FAIL: "<<label<<'\n';
     return ok;
 }
+struct VisitResults {
+    std::uint32_t count{};
+    std::vector<std::string> names;
+};
+bool collectEntry(void* context,const ForgeV28Entry& entry) {
+    auto* results=static_cast<VisitResults*>(context);
+    ++results->count;
+    results->names.push_back(entry.name);
+    return true;
+}
+bool stopAfterFirst(void* context,const ForgeV28Entry&) {
+    auto* results=static_cast<VisitResults*>(context);
+    ++results->count;
+    return false;
+}
 }
 int main() {
     auto bytes=makeArchive();
@@ -76,6 +91,16 @@ int main() {
     if (!check(index.entryCount==2 && index.offsetTableOffset==kOffsetTable &&
                index.metadataTableOffset==kMetadataTable && index.dataBoundary==kDataBoundary,
                "index offsets and entry count")) return 1;
+
+    VisitResults visited{};
+    if (!check(visitOriginsForgeV28Entries(index,readMemory,&bytes,
+               collectEntry,&visited,&error),"batched entry visitor runs")) return 1;
+    if (!check(visited.count==2 && visited.names[0]=="EGY_RUI_Block_Stone_02A" &&
+               visited.names[1]=="Egypt_Test_Texture","batched visitor decodes every name")) return 1;
+    VisitResults stopped{};
+    if (!check(visitOriginsForgeV28Entries(index,readMemory,&bytes,
+               stopAfterFirst,&stopped,&error),"visitor supports early stop")) return 1;
+    if (!check(stopped.count==1,"visitor stops after requested entry")) return 1;
     if (!check(findOriginsForgeV28Entry(index,readMemory,&bytes,"EGY_RUI_Block_Stone_02A",&entry,&error),
                "exact resource lookup")) { std::cerr<<error<<'\n'; return 1; }
     if (!check(entry.index==0 && entry.resourceOffset==0x900 &&
