@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -39,28 +40,26 @@ def equal_ranges(payloads: list[bytes]) -> list[dict[str, int]]:
     return result
 
 
-def find_name(data: bytes, expected: str, marker_positions: list[int]) -> tuple[int, int, int]:
-    """Find the indexed name and anchor it to the nearest preceding marker.
+def find_name(data: bytes, expected: str, marker_positions: list[int]) -> tuple[int, int, int, str]:
+    """Find the embedded ASCII identifier, tolerating omitted underscores.
 
-    Resource payloads can contain additional marker-like byte sequences after
-    the name. Assuming that the second marker is always the name-header marker
-    is therefore unsafe. We instead select the first exact name occurrence
-    that has at least one marker before it, then use the nearest such marker.
+    Some observed payload identifiers omit separators present in the Forge
+    index (for example, BIO_BoulderLRG_... versus BIO_Boulder_LRG_...). Match
+    complete printable identifier runs after removing underscores only.
     """
-    needle = expected.encode("ascii")
-    search_from = 0
-    while True:
-        pos = data.find(needle, search_from)
-        if pos < 0:
-            raise CompareError(f"resource name {expected!r} not found in indexed payload")
+    expected_key = expected.replace("_", "")
+    for match in re.finditer(rb"[A-Za-z0-9_]+", data):
+        embedded = match.group(0).decode("ascii")
+        if embedded.replace("_", "") != expected_key:
+            continue
+        pos, end = match.span()
         preceding = [marker for marker in marker_positions if marker < pos]
         if preceding:
             marker = preceding[-1]
-            end = pos + len(needle)
             if end < len(data) and data[end] == 0:
                 end += 1
-            return marker, pos, end
-        search_from = pos + 1
+            return marker, pos, end, embedded
+    raise CompareError(f"resource name {expected!r} (underscore-normalized) not found in indexed payload")
 
 
 def compare_regions(archive: Path, index_path: Path,
@@ -83,7 +82,7 @@ def compare_regions(archive: Path, index_path: Path,
         markers = [i for i in range(len(data)) if data.startswith(MARKER, i)]
         if not markers:
             raise CompareError(f"expected at least one marker in {entry['name']!r}")
-        marker, name_start, name_end = find_name(data, entry["name"], markers)
+        marker, name_start, name_end, embedded_name = find_name(data, entry["name"], markers)
         region = data[marker:name_start]
         post = data[name_end:name_end + post_name_bytes]
         header_regions.append(region)
@@ -94,6 +93,8 @@ def compare_regions(archive: Path, index_path: Path,
             "stored_size": entry["stored_size"],
             "second_marker_offset": marker,
             "name_offset": name_start,
+            "embedded_name": embedded_name,
+            "embedded_name_matches_index_exactly": embedded_name == entry["name"],
             "name_terminator_included": name_end > name_start + len(entry["name"]),
             "marker_to_name_length": len(region),
             "marker_to_name_hex": region.hex(),
@@ -105,7 +106,7 @@ def compare_regions(archive: Path, index_path: Path,
         "schema": "siwadroid.origins-lod-region-compare.v1",
         "source_file": archive.name,
         "region_definitions": {
-            "marker_to_name": "nearest exact 8-byte marker preceding the indexed resource-name occurrence, inclusive, to the first byte of the name, exclusive",
+            "marker_to_name": "nearest exact 8-byte marker preceding the embedded ASCII identifier matched to the indexed name after removing underscores, inclusive, to the first byte of the identifier, exclusive",
             "post_name": "bytes immediately after resource name; includes one NUL terminator if present",
         },
         "resources": records,
