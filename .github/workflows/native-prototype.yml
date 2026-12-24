@@ -46,6 +46,49 @@ jobs:
           gradle-version: "8.9"
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Verify Android Vulkan minimum matches native instance request
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          manifest = ET.parse("app/src/main/AndroidManifest.xml").getroot()
+          feature = next(
+              (item for item in manifest.findall("uses-feature")
+               if item.get(android_ns + "name") == "android.hardware.vulkan.version"),
+              None,
+          )
+          if feature is None:
+              raise SystemExit("Android manifest does not declare android.hardware.vulkan.version")
+
+          declared_text = feature.get(android_ns + "version")
+          if not declared_text:
+              raise SystemExit("Android manifest Vulkan version is missing")
+          declared_version = int(declared_text, 0)
+
+          renderer = Path("native/renderer/vulkan/vulkan_renderer.cpp").read_text()
+          match = re.search(
+              r"appInfo\\.apiVersion\\s*=\\s*VK_API_VERSION_(\\d+)_(\\d+)",
+              renderer,
+          )
+          if match is None:
+              raise SystemExit("Could not identify the Vulkan instance API request")
+
+          major, minor = map(int, match.groups())
+          requested_version = (major << 22) | (minor << 12)
+          if declared_version < requested_version:
+              raise SystemExit(
+                  f"Manifest Vulkan minimum 0x{declared_version:08x} is below "
+                  f"the requested instance API 1.{minor} (0x{requested_version:08x})"
+              )
+          print(
+              f"Vulkan contract OK: manifest minimum 0x{declared_version:08x}, "
+              f"native request {major}.{minor}"
+          )
+          PY
       - name: Test Origins asset reconnaissance tools
         run: python -m unittest discover -s tools/origins_asset_recon/tests -v
       - name: Reject compatibility runtime dependencies in native target
