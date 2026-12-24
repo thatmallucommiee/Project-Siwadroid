@@ -1,19 +1,23 @@
 #include "assets/origins_forge_v28_index.h"
+#include "assets/origins_v2_container.h"
 
 #include <jni.h>
 #include <android/log.h>
 
+#include <array>
 #include <cerrno>
 #include <cstdint>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <unistd.h>
 #include <vector>
 
 namespace {
 constexpr char kTag[] = "SiwaDroidNative";
+constexpr std::uint32_t kMaxArchiveResourceBytes = 64U * 1024U * 1024U;
 
 struct ForgeArchive {
     int fd{-1};
@@ -59,6 +63,15 @@ std::string readJavaString(JNIEnv* env, jstring value) {
     env->ReleaseStringUTFChars(value, chars);
     return result;
 }
+
+std::uint64_t fnv1a64(std::span<const std::uint8_t> bytes) {
+    std::uint64_t hash = 14695981039346656037ULL;
+    for (const std::uint8_t byte : bytes) {
+        hash ^= byte;
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
 } // namespace
 
 extern "C" JNIEXPORT void JNICALL
@@ -87,8 +100,8 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive(
     std::string error;
     if (!siwadroid::origins::parseOriginsForgeV28Index(
             archive->size, readArchiveAt, archive.get(), &archive->index, &error)) {
-        __android_log_print(ANDROID_LOG_WARN, kTag,
-                            "Skipping unsupported Forge archive %s: %s",
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+                            "Skipping non-v28 or unsupported Forge archive %s: %s",
                             archive->name.c_str(), error.c_str());
         return JNI_FALSE;
     }
@@ -108,4 +121,77 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> lock(gArchiveMutex);
     return static_cast<jint>(gArchives.size());
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
+        JNIEnv* env, jclass, jstring requestedName) {
+    const std::string name = readJavaString(env, requestedName);
+    if (name.empty()) return 0;
+
+    std::lock_guard<std::mutex> lock(gArchiveMutex);
+    for (const auto& archive : gArchives) {
+        siwadroid::origins::ForgeV28Entry entry{};
+        std::string error;
+        if (!siwadroid::origins::findOriginsForgeV28Entry(
+                archive->index, readArchiveAt, archive.get(), name, &entry, &error)) {
+            continue;
+        }
+
+        std::vector<std::uint8_t> resource;
+        if (!siwadroid::origins::readOriginsForgeV28Resource(
+                archive->index, entry, readArchiveAt, archive.get(),
+                kMaxArchiveResourceBytes, &resource, &error)) {
+            __android_log_print(ANDROID_LOG_WARN, kTag,
+                "Found Origins resource %s in %s, but bounded read failed: %s",
+                name.c_str(), archive->name.c_str(), error.c_str());
+            return 0;
+        }
+
+        std::vector<siwadroid::origins::ContainerRecord> containers;
+        if (!siwadroid::origins::parseOriginsV2Resource(resource, &containers, &error)) {
+            __android_log_print(ANDROID_LOG_INFO, kTag,
+                "Found Origins resource %s in %s (%u bytes), but v2 framing did not match: %s",
+                name.c_str(), archive->name.c_str(), entry.storedSize, error.c_str());
+            return 0;
+        }
+
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "Origins resource found: %s archive=%s id=%llu bytes=%u wrappers=%zu",
+            name.c_str(), archive->name.c_str(),
+            static_cast<unsigned long long>(entry.resourceId),
+            entry.storedSize, containers.size());
+
+        jint decodedCount = 0;
+        for (std::size_t containerIndex = 0; containerIndex < containers.size(); ++containerIndex) {
+            const auto& container = containers[containerIndex];
+            __android_log_print(ANDROID_LOG_INFO, kTag,
+                "Origins resource wrapper %zu: codec=%u chunks=%u",
+                containerIndex, container.codecTypeByte, container.chunkCount);
+
+            if (container.codecTypeByte != 8U) continue;
+            for (std::size_t chunkIndex = 0; chunkIndex < container.chunks.size(); ++chunkIndex) {
+                const auto& chunk = container.chunks[chunkIndex];
+                std::vector<std::uint8_t> decoded;
+                if (!siwadroid::origins::decodeOriginsV2Chunk(
+                        resource, container, chunkIndex, &decoded, &error)) {
+                    __android_log_print(ANDROID_LOG_WARN, kTag,
+                        "Origins Oodle chunk decode failed: wrapper=%zu chunk=%zu stored=%u decoded=%u: %s",
+                        containerIndex, chunkIndex, chunk.storedSize, chunk.decodedSize, error.c_str());
+                    continue;
+                }
+                const std::uint64_t hash = fnv1a64(decoded);
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "Origins Oodle chunk decoded: wrapper=%zu chunk=%zu bytes=%zu fnv1a64=%016llx",
+                    containerIndex, chunkIndex, decoded.size(),
+                    static_cast<unsigned long long>(hash));
+                ++decodedCount;
+            }
+        }
+        return decodedCount;
+    }
+
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Origins resource name not present in indexed Forge v28 archives: %s", name.c_str());
+    return 0;
 }
