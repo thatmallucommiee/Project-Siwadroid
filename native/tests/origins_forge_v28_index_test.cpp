@@ -60,7 +60,7 @@ std::vector<std::uint8_t> makeArchive() {
     return b;
 }
 bool check(bool ok,const char* label) {
-    if (!ok) std::cerr<<"FAIL: "<<label<<'\\n';
+    if (!ok) std::cerr<<"FAIL: "<<label<<'\n';
     return ok;
 }
 }
@@ -72,12 +72,12 @@ int main() {
     std::string error;
 
     if (!check(parseOriginsForgeV28Index(bytes.size(),readMemory,&bytes,&index,&error),
-               "valid v28 index parses")) { std::cerr<<error<<'\\n'; return 1; }
+               "valid v28 index parses")) { std::cerr<<error<<'\n'; return 1; }
     if (!check(index.entryCount==2 && index.offsetTableOffset==kOffsetTable &&
                index.metadataTableOffset==kMetadataTable && index.dataBoundary==kDataBoundary,
                "index offsets and entry count")) return 1;
     if (!check(findOriginsForgeV28Entry(index,readMemory,&bytes,"EGY_RUI_Block_Stone_02A",&entry,&error),
-               "exact resource lookup")) { std::cerr<<error<<'\\n'; return 1; }
+               "exact resource lookup")) { std::cerr<<error<<'\n'; return 1; }
     if (!check(entry.index==0 && entry.resourceOffset==0x900 &&
                entry.resourceId==0x1122334455667788ULL && entry.storedSize==12 &&
                entry.umac==0x1020304050607080ULL && entry.metadataField40==7,
