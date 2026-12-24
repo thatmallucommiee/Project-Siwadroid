@@ -33,6 +33,7 @@ public final class MainActivity extends GameActivity {
     private static native void nativeBeginForgeScan();
     private static native boolean nativeAddForgeArchive(int fd, long size, String displayName);
     private static native int nativeGetIndexedArchiveCount();
+    private static native int nativeProbeOriginsResource(String exactResourceName);
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -160,10 +161,12 @@ public final class MainActivity extends GameActivity {
             }
 
             final int nativeCount = nativeGetIndexedArchiveCount();
+            final int decodedLodChunks = nativeProbeOriginsResource("EGY_RUI_Block_Stone_02A");
             final String result = "Origins scan: " + archivesIndexed + " indexed / "
                 + archivesOpened + " Forge files; " + documentsVisited
                 + " documents visited" + (documentsVisited >= MAX_DOCUMENTS ? " (limit reached)" : "")
-                + ". Native index count: " + nativeCount + ".";
+                + ". Native index count: " + nativeCount
+                + ". Decoded target LOD chunks: " + decodedLodChunks + ".";
             showScanResult(result);
         });
     }
