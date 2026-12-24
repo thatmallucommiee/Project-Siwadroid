@@ -169,6 +169,7 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive(
     std::string error;
     if (!siwadroid::origins::parseOriginsForgeV28Index(
             archive->size, readArchiveAt, archive.get(), &archive->index, &error)) {
+        appendProbeReport("ARCHIVE_SKIPPED %s reason=%s", archive->name.c_str(), error.c_str());
         __android_log_print(ANDROID_LOG_INFO, kTag,
                             "Skipping non-v28 or unsupported Forge archive %s: %s",
                             archive->name.c_str(), error.c_str());
@@ -180,6 +181,7 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive(
     if (!siwadroid::origins::visitOriginsForgeV28Entries(
             archive->index, readArchiveAt, archive.get(),
             cacheWantedOriginsEntry, archive.get(), &error)) {
+        appendProbeReport("ARCHIVE_INDEX_FAILED %s reason=%s", archive->name.c_str(), error.c_str());
         __android_log_print(ANDROID_LOG_WARN, kTag,
             "Could not complete Forge name-table scan for %s: %s",
             archive->name.c_str(), error.c_str());
@@ -235,6 +237,8 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
         if (!siwadroid::origins::readOriginsForgeV28Resource(
                 archive->index, entry, readArchiveAt, archive.get(),
                 kMaxArchiveResourceBytes, &resource, &error)) {
+            appendProbeReport("RESOURCE_READ_FAILED %s archive=%s reason=%s",
+                name.c_str(), archive->name.c_str(), error.c_str());
             __android_log_print(ANDROID_LOG_WARN, kTag,
                 "Found Origins resource %s in %s, but bounded read failed: %s",
                 name.c_str(), archive->name.c_str(), error.c_str());
@@ -243,6 +247,8 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
 
         std::vector<siwadroid::origins::ContainerRecord> containers;
         if (!siwadroid::origins::parseOriginsV2Resource(resource, &containers, &error)) {
+            appendProbeReport("RESOURCE_FRAMING_FAILED %s archive=%s bytes=%u reason=%s",
+                name.c_str(), archive->name.c_str(), entry.storedSize, error.c_str());
             __android_log_print(ANDROID_LOG_INFO, kTag,
                 "Found Origins resource %s in %s (%u bytes), but v2 framing did not match: %s",
                 name.c_str(), archive->name.c_str(), entry.storedSize, error.c_str());
@@ -283,6 +289,8 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                 std::vector<std::uint8_t> decoded;
                 if (!siwadroid::origins::decodeOriginsV2Chunk(
                         resource, container, chunkIndex, &decoded, &error)) {
+                    appendProbeReport("  DECODE_FAILED wrapper=%zu chunk=%zu stored=%u decoded=%u reason=%s",
+                        containerIndex, chunkIndex, chunk.storedSize, chunk.decodedSize, error.c_str());
                     __android_log_print(ANDROID_LOG_WARN, kTag,
                         "Origins chunk decode failed: wrapper=%zu chunk=%zu stored=%u decoded=%u: %s",
                         containerIndex, chunkIndex, chunk.storedSize, chunk.decodedSize, error.c_str());
