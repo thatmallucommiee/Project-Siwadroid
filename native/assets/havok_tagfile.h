@@ -102,5 +102,11 @@ bool locateTagfileArrayElement(const TagfileLayout& layout,
                                const TagfileArrayRef& array,
                                std::uint32_t elementIndex,
                                TagfileValueRef* output, std::string* error);
+bool locateTagfileArrayElementField(const TagfileLayout& layout,
+                                    std::span<const std::uint8_t> data,
+                                    const TagfileArrayRef& array,
+                                    std::uint32_t elementIndex,
+                                    const std::string& fieldName,
+                                    TagfileValueRef* output, std::string* error);
 
 } // namespace siwadroid::havok
