@@ -81,3 +81,22 @@ Record the exact failure line and attach the relevant log. Do not report this mi
 ## Current scope boundary
 
 The current output is a Vulkan clear-color frame. It is not an Origins renderer and does not contain Origins assets, a triangle pipeline, a textured mesh, gameplay or a playable game build. Successful completion of this test validates only the Android/Vulkan platform baseline.
+
+
+## GameActivity JNI startup failure
+
+If launch fails with:
+
+`UnsatisfiedLinkError: No implementation found for ... GameActivity.initializeNativeCode(...)`
+
+the Java GameActivity class was reached, but its JNI implementation was not retained/resolved in the app's native shared library. The native target links GameActivity's Prefab static archive; because the application does not call this Java-native entry point from C++, the linker may discard the object that defines it.
+
+Track B now applies the Android GameActivity documented linker workaround in `native/CMakeLists.txt`:
+
+```cmake
+set(CMAKE_SHARED_LINKER_FLAGS
+    "${CMAKE_SHARED_LINKER_FLAGS} -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"
+)
+```
+
+Install an APK built from the commit containing this change. Do not test an older artifact. If the same exception persists, capture the crash buffer and inspect the final shared library's exported/dynamic symbols for `Java_com_google_androidgamesdk_GameActivity_initializeNativeCode`; also confirm that the installed APK contains `lib/arm64-v8a/libsiwadroid_native.so`. This fix addresses the reported JNI symbol-resolution failure only; it does not establish Vulkan or game-rendering success.
