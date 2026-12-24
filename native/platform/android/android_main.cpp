@@ -1,13 +1,19 @@
 #include "renderer/vulkan/vulkan_renderer.h"
+#include "gameplay/third_person_controller.h"
+#include "gameplay/touch_controls.h"
+#include "gameplay/touch_event_adapter.h"
 
 #include <game-activity/native_app_glue/android_native_app_glue.h>
 #include <android/log.h>
+#include <android/input.h>
 #include <android/native_window.h>
 #include <jni.h>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <chrono>
+#include <span>
 #include <memory>
 #include <string>
 
@@ -203,10 +209,72 @@ bool drawDiagnosticFallback(ANativeWindow* window) {
 
 struct AppState {
     std::unique_ptr<siwadroid::VulkanRenderer> renderer;
+    siwadroid::gameplay::TouchControls touchControls;
+    siwadroid::gameplay::ThirdPersonController characterController;
+    siwadroid::gameplay::StaticCollisionWorld collisionWorld;
+    std::chrono::steady_clock::time_point previousFrameTime{
+        std::chrono::steady_clock::now()};
+    std::uint64_t receivedTouchEvents{0};
+    bool inputStatusLogged{false};
     bool resumed{false};
     bool fallbackVisible{false};
     bool firstFrameLogged{false};
 };
+
+void processGameInput(android_app* app, AppState& state) {
+    android_input_buffer* inputBuffer = android_app_swap_input_buffers(app);
+    if (inputBuffer == nullptr) return;
+
+    if (app->window != nullptr) {
+        const float width = static_cast<float>(ANativeWindow_getWidth(app->window));
+        const float height = static_cast<float>(ANativeWindow_getHeight(app->window));
+        for (std::uint64_t eventIndex = 0;
+             eventIndex < inputBuffer->motionEventsCount; ++eventIndex) {
+            const GameActivityMotionEvent& event =
+                inputBuffer->motionEvents[eventIndex];
+            if (event.pointerCount == 0 ||
+                (event.source & AINPUT_SOURCE_TOUCHSCREEN) != AINPUT_SOURCE_TOUCHSCREEN) {
+                continue;
+            }
+
+            const std::int32_t actionMasked =
+                event.action & AMOTION_EVENT_ACTION_MASK;
+            const std::uint32_t actionIndex =
+                static_cast<std::uint32_t>(
+                    (event.action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >>
+                    AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
+            std::array<siwadroid::gameplay::PointerSample,
+                       GAMEACTIVITY_MAX_NUM_POINTERS_IN_MOTION_EVENT> pointers{};
+            const std::size_t pointerCount = std::min<std::size_t>(
+                event.pointerCount, pointers.size());
+            for (std::size_t pointerIndex = 0;
+                 pointerIndex < pointerCount; ++pointerIndex) {
+                const GameActivityPointerAxes& pointer = event.pointers[pointerIndex];
+                pointers[pointerIndex] = {
+                    pointer.id,
+                    GameActivityPointerAxes_getX(&pointer),
+                    GameActivityPointerAxes_getY(&pointer)
+                };
+            }
+
+            siwadroid::gameplay::applyPointerEvent(
+                state.touchControls,
+                static_cast<siwadroid::gameplay::PointerEventAction>(actionMasked),
+                actionIndex,
+                std::span<const siwadroid::gameplay::PointerSample>(
+                    pointers.data(), pointerCount),
+                width, height);
+            ++state.receivedTouchEvents;
+        }
+    } else {
+        state.touchControls.cancelAll();
+    }
+
+    // GameActivity's input buffers own event history. Clear both queues only
+    // after every event has been copied into SiwaDroid's own control state.
+    android_app_clear_motion_events(inputBuffer);
+    android_app_clear_key_events(inputBuffer);
+}
 
 void handleCommand(android_app* app, const std::int32_t command) {
     auto* state = static_cast<AppState*>(app->userData);
@@ -220,6 +288,7 @@ void handleCommand(android_app* app, const std::int32_t command) {
                 state->renderer = std::make_unique<siwadroid::VulkanRenderer>();
                 state->fallbackVisible = false;
                 state->firstFrameLogged = false;
+                state->previousFrameTime = std::chrono::steady_clock::now();
                 if (!state->renderer->initialize(app->window)) {
                     const std::string error = state->renderer->lastError();
                     __android_log_print(ANDROID_LOG_ERROR, kTag,
@@ -264,6 +333,7 @@ void handleCommand(android_app* app, const std::int32_t command) {
             break;
         case APP_CMD_PAUSE:
         case APP_CMD_LOST_FOCUS:
+            state->touchControls.cancelAll();
             state->resumed = false;
             appendJavaLog(app, "App paused / lost focus");
             break;
@@ -282,8 +352,9 @@ extern "C" void android_main(android_app* app) {
     while (!app->destroyRequested) {
         int events = 0;
         android_poll_source* source = nullptr;
-        const bool shouldRender = state.resumed && state.renderer != nullptr;
-        const int timeout = shouldRender ? kActivePollTimeoutMs : -1;
+        // Keep the game simulation ticking while resumed even if the Vulkan
+        // renderer has failed and the diagnostic fallback is visible.
+        const int timeout = state.resumed ? kActivePollTimeoutMs : -1;
 
         // Process one looper result per iteration. Draining the looper with a
         // blocking poll inside a nested loop can postpone rendering while
@@ -294,6 +365,24 @@ extern "C" void android_main(android_app* app) {
             source->process(app, source);
         }
         if (app->destroyRequested) break;
+
+        processGameInput(app, state);
+        if (state.resumed) {
+            const auto now = std::chrono::steady_clock::now();
+            const float deltaSeconds = std::chrono::duration<float>(
+                now - state.previousFrameTime).count();
+            state.previousFrameTime = now;
+            const siwadroid::gameplay::TouchControlFrame controls =
+                state.touchControls.consumeFrame();
+            state.characterController.update(
+                controls.character, deltaSeconds, state.collisionWorld);
+
+            if (!state.inputStatusLogged && state.receivedTouchEvents > 0) {
+                appendJavaLog(app,
+                    "GameActivity touch stream is connected to the native character controller");
+                state.inputStatusLogged = true;
+            }
+        }
 
         if (state.resumed && state.renderer) {
             if (!state.firstFrameLogged) {

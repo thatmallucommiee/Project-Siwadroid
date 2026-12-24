@@ -116,8 +116,8 @@ int main() {
     ok &= expect(report.blocks[1].payloadMarker0 == 0x8C &&
                  report.blocks[1].payloadMarker1 == 0x0A &&
                  report.blocks[1].payloadKind ==
-                     "Oodle codec type 10 (Mermaid/Selkie)",
-                 "identifies the observed Oodle codec-type marker");
+                     "compressed or unknown payload",
+                 "does not infer a codec from two payload bytes");
     ok &= expect(report.totalDecodedBytes == 60 && report.totalStoredBytes == 52,
                  "totals stored and decoded sizes");
 
