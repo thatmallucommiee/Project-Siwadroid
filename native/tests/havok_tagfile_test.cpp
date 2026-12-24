@@ -101,7 +101,7 @@ std::vector<std::uint8_t> makeTagfile() {
     packed(typeBodies,3); // three fields
     packed(typeBodies,1); packed(typeBodies,0x20); packed(typeBodies,0); packed(typeBodies,2);
     packed(typeBodies,2); packed(typeBodies,0x20); packed(typeBodies,4); packed(typeBodies,3);
-    packed(typeBodies,6); packed(typeBodies,0x20); packed(typeBodies,20); packed(typeBodies,7);
+    packed(typeBodies,6); packed(typeBodies,0x20); packed(typeBodies,20); packed(typeBodies,6);
 
     packed(typeBodies,2); // int32
     packed(typeBodies,0);
@@ -129,14 +129,14 @@ std::vector<std::uint8_t> makeTagfile() {
     packed(typeBodies,4); packed(typeBodies,0x20); packed(typeBodies,4); packed(typeBodies,5);
     packed(typeBodies,5); packed(typeBodies,0x20); packed(typeBodies,8); packed(typeBodies,5);
 
-    packed(typeBodies,6); // float32
+    packed(typeBodies,5); // float32
     packed(typeBodies,0);
     packed(typeBodies,1U|8U);
     packed(typeBodies,0x174605);
     packed(typeBodies,4);
     packed(typeBodies,4);
 
-    packed(typeBodies,7); // half
+    packed(typeBodies,6); // half
     packed(typeBodies,0);
     packed(typeBodies,1U|8U);
     packed(typeBodies,0x74605);
@@ -152,7 +152,7 @@ std::vector<std::uint8_t> makeTagfile() {
     std::vector<std::uint8_t> itemTable(12,0); // null item
     itemTable.insert(itemTable.end(),{1,0,0,0x10}); // item 1: Root object
     le32(itemTable,0); le32(itemTable,1);
-    itemTable.insert(itemTable.end(),{5,0,0,0x20}); // item 2: three Vertex elements
+    itemTable.insert(itemTable.end(),{4,0,0,0x20}); // item 2: three Vertex elements
     le32(itemTable,24); le32(itemTable,3);
     std::vector<std::uint8_t> indexChildren;
     append(indexChildren,section("ITEM",itemTable,1));
@@ -195,7 +195,7 @@ int main() {
     if (!check(layout.types[4].name=="Vertex" && layout.types[4].fields.size()==3,
                "Vertex class and field metadata recovered")) return 1;
     if (!check(layout.items[1].typeIndex==1 && layout.items[1].count==1 &&
-               layout.items[1].kind==0x10 && layout.items[2].typeIndex==5 &&
+               layout.items[1].kind==0x10 && layout.items[2].typeIndex==4 &&
                layout.items[2].count==3 && layout.items[2].kind==0x20,
                "root object and Vertex run items recovered")) return 1;
 
