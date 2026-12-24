@@ -48,22 +48,22 @@ std::uint32_t chooseMemoryHeapBytes(VkPhysicalDevice physical) {
 }
 
 void logFeatureCaps(VkPhysicalDevice physical, const VkPhysicalDeviceProperties& props) {
+    // Query only the Vulkan 1.1 core feature structure here. Chaining 1.2/1.3
+    // feature structs requires both the matching API version and extension/core
+    // availability; this probe does not need those optional features.
     VkPhysicalDeviceFeatures2 base{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-    VkPhysicalDeviceVulkan12Features v12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
-    VkPhysicalDeviceVulkan13Features v13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
-    if (props.apiVersion >= VK_API_VERSION_1_3) {
-        base.pNext = &v12;
-        v12.pNext = &v13;
-    } else if (props.apiVersion >= VK_API_VERSION_1_2) {
-        base.pNext = &v12;
-    }
     vkGetPhysicalDeviceFeatures2(physical, &base);
-    LOGI("features: dynamicRendering=%u sync2=%u timeline=%u descriptorIndexing=%u bufferDeviceAddress=%u BC=%u ASTC=%u sparse=%u geometry=%u tessellation=%u",
-         v13.dynamicRendering, v13.synchronization2, v12.timelineSemaphore,
-         v12.descriptorIndexing, v12.bufferDeviceAddress,
-         base.features.textureCompressionBC, base.features.textureCompressionASTC_LDR,
-         base.features.sparseBinding, base.features.geometryShader,
+    LOGI("core features: BC=%u ASTC_LDR=%u ETC2=%u sparseBinding=%u geometryShader=%u tessellationShader=%u",
+         base.features.textureCompressionBC,
+         base.features.textureCompressionASTC_LDR,
+         base.features.textureCompressionETC2,
+         base.features.sparseBinding,
+         base.features.geometryShader,
          base.features.tessellationShader);
+    LOGI("optional Vulkan 1.2/1.3 feature query skipped; physical API=%u.%u.%u",
+         VK_VERSION_MAJOR(props.apiVersion),
+         VK_VERSION_MINOR(props.apiVersion),
+         VK_VERSION_PATCH(props.apiVersion));
 }
 
 bool checkVk(VkResult result, const char* what) {
