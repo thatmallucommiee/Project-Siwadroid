@@ -1,5 +1,6 @@
 #include "renderer/vulkan/vulkan_renderer.h"
 #include "triangle_shaders.h"
+#include "renderer/vulkan/siwamesh_loader.h"
 
 #include <algorithm>
 #include <array>
@@ -27,8 +28,9 @@ bool hasDeviceExtension(VkPhysicalDevice device, const char* name) {
 
 VulkanRenderer::~VulkanRenderer() { shutdown(); }
 
-bool VulkanRenderer::initialize(ANativeWindow* window) {
+bool VulkanRenderer::initialize(ANativeWindow* window, AAssetManager* assets) {
     window_ = window;
+    assets_ = assets;
     animationStart_ = std::chrono::steady_clock::now();
     metricsStart_ = {};
     metricsFrames_ = 0;
@@ -424,7 +426,7 @@ bool VulkanRenderer::createGraphicsResources() {
         {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0,
          VK_SHADER_STAGE_FRAGMENT_BIT, fragment, "main", nullptr}
     }};
-    struct MeshVertex { float position[3]; float color[3]; float uv[2]; };
+    using MeshVertex = SiwaMeshVertex;
     const VkVertexInputBindingDescription binding{0, sizeof(MeshVertex), VK_VERTEX_INPUT_RATE_VERTEX};
     const std::array<VkVertexInputAttributeDescription, 3> attributes{{
         {0, 0, VK_FORMAT_R32G32B32_SFLOAT, static_cast<std::uint32_t>(offsetof(MeshVertex, position))},
@@ -635,7 +637,7 @@ bool VulkanRenderer::drawFrame() {
     vkCmdBindDescriptorSets(commandBuffer_, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 0, 1, &textureDescriptorSet_, 0, nullptr);
     const VkDeviceSize vertexOffset = 0;
     vkCmdBindVertexBuffers(commandBuffer_, 0, 1, &vertexBuffer_, &vertexOffset);
-    vkCmdBindIndexBuffer(commandBuffer_, indexBuffer_, 0, VK_INDEX_TYPE_UINT16);
+    vkCmdBindIndexBuffer(commandBuffer_, indexBuffer_, 0, VK_INDEX_TYPE_UINT32);
     vkCmdDrawIndexed(commandBuffer_, indexCount_, 1, 0, 0, 0);
     vkCmdEndRenderPass(commandBuffer_);
     result = vkEndCommandBuffer(commandBuffer_);
@@ -791,55 +793,24 @@ std::uint32_t VulkanRenderer::findMemoryType(std::uint32_t typeBits, VkMemoryPro
 }
 
 bool VulkanRenderer::createMeshBuffers() {
-    struct MeshVertex { float position[3]; float color[3]; float uv[2]; };
-    const std::array<MeshVertex, 24> vertices{{
-        {{-0.55F,-0.55F, 0.55F},{0.08F,0.78F,1.0F},{0,0}}, {{0.55F,-0.55F,0.55F},{0.08F,0.78F,1.0F},{1,0}},
-        {{0.55F,0.55F,0.55F},{0.08F,0.78F,1.0F},{1,1}}, {{-0.55F,0.55F,0.55F},{0.08F,0.78F,1.0F},{0,1}},
-        {{0.55F,-0.55F,-0.55F},{0.18F,0.95F,0.55F},{0,0}}, {{-0.55F,-0.55F,-0.55F},{0.18F,0.95F,0.55F},{1,0}},
-        {{-0.55F,0.55F,-0.55F},{0.18F,0.95F,0.55F},{1,1}}, {{0.55F,0.55F,-0.55F},{0.18F,0.95F,0.55F},{0,1}},
-        {{-0.55F,-0.55F,-0.55F},{0.25F,0.45F,1.0F},{0,0}}, {{-0.55F,-0.55F,0.55F},{0.25F,0.45F,1.0F},{1,0}},
-        {{-0.55F,0.55F,0.55F},{0.25F,0.45F,1.0F},{1,1}}, {{-0.55F,0.55F,-0.55F},{0.25F,0.45F,1.0F},{0,1}},
-        {{0.55F,-0.55F,0.55F},{1.0F,0.42F,0.16F},{0,0}}, {{0.55F,-0.55F,-0.55F},{1.0F,0.42F,0.16F},{1,0}},
-        {{0.55F,0.55F,-0.55F},{1.0F,0.42F,0.16F},{1,1}}, {{0.55F,0.55F,0.55F},{1.0F,0.42F,0.16F},{0,1}},
-        {{-0.55F,0.55F,0.55F},{0.85F,0.25F,0.72F},{0,0}}, {{0.55F,0.55F,0.55F},{0.85F,0.25F,0.72F},{1,0}},
-        {{0.55F,0.55F,-0.55F},{0.85F,0.25F,0.72F},{1,1}}, {{-0.55F,0.55F,-0.55F},{0.85F,0.25F,0.72F},{0,1}},
-        {{-0.55F,-0.55F,-0.55F},{0.95F,0.78F,0.22F},{0,0}}, {{0.55F,-0.55F,-0.55F},{0.95F,0.78F,0.22F},{1,0}},
-        {{0.55F,-0.55F,0.55F},{0.95F,0.78F,0.22F},{1,1}}, {{-0.55F,-0.55F,0.55F},{0.95F,0.78F,0.22F},{0,1}}
-    }};
-    const std::array<std::uint16_t, 36> indices{{
-        0,1,2,0,2,3, 4,5,6,4,6,7, 8,9,10,8,10,11,
-        12,13,14,12,14,15, 16,17,18,16,18,19, 20,21,22,20,22,23
-    }};
-    const auto createBuffer = [this](VkDeviceSize size, VkBufferUsageFlags usage,
-                                     const void* data, VkBuffer* buffer, VkDeviceMemory* memory) {
-        VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-        info.size = size;
-        info.usage = usage;
-        info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        VkResult result = vkCreateBuffer(device_, &info, nullptr, buffer);
-        if (result != VK_SUCCESS) { lastError_ = "Mesh buffer creation failed: " + std::to_string(result); return false; }
-        VkMemoryRequirements req{};
-        vkGetBufferMemoryRequirements(device_, *buffer, &req);
-        const auto type = findMemoryType(req.memoryTypeBits,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-        if (type == UINT32_MAX) { lastError_ = "No host-visible coherent memory for mesh buffers"; return false; }
-        VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-        alloc.allocationSize = req.size;
-        alloc.memoryTypeIndex = type;
-        result = vkAllocateMemory(device_, &alloc, nullptr, memory);
-        if (result != VK_SUCCESS) { lastError_ = "Mesh memory allocation failed: " + std::to_string(result); return false; }
-        result = vkBindBufferMemory(device_, *buffer, *memory, 0);
-        if (result != VK_SUCCESS) { lastError_ = "Mesh buffer memory binding failed: " + std::to_string(result); return false; }
-        void* mapped = nullptr;
-        result = vkMapMemory(device_, *memory, 0, size, 0, &mapped);
-        if (result != VK_SUCCESS) { lastError_ = "Mesh buffer mapping failed: " + std::to_string(result); return false; }
-        std::memcpy(mapped, data, static_cast<std::size_t>(size));
-        vkUnmapMemory(device_, *memory);
-        return true;
+    SiwaMeshData mesh; std::string loadError;
+    if(!loadSiwaMeshAsset(assets_,"demo.sdm",&mesh,&loadError)){lastError_="SiwaMesh load failed: "+loadError;return false;}
+    auto createBuffer=[this](VkDeviceSize size,VkBufferUsageFlags usage,const void* data,VkBuffer* buffer,VkDeviceMemory* memory){
+        VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};info.size=size;info.usage=usage;info.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
+        VkResult result=vkCreateBuffer(device_,&info,nullptr,buffer);if(result!=VK_SUCCESS){lastError_="Mesh buffer creation failed: "+std::to_string(result);return false;}
+        VkMemoryRequirements req{};vkGetBufferMemoryRequirements(device_,*buffer,&req);
+        auto type=findMemoryType(req.memoryTypeBits,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        if(type==UINT32_MAX){lastError_="No host-visible coherent memory for mesh buffers";return false;}
+        VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};alloc.allocationSize=req.size;alloc.memoryTypeIndex=type;
+        result=vkAllocateMemory(device_,&alloc,nullptr,memory);if(result!=VK_SUCCESS){lastError_="Mesh memory allocation failed";return false;}
+        result=vkBindBufferMemory(device_,*buffer,*memory,0);if(result!=VK_SUCCESS){lastError_="Mesh buffer binding failed";return false;}
+        void* mapped=nullptr;result=vkMapMemory(device_,*memory,0,size,0,&mapped);if(result!=VK_SUCCESS){lastError_="Mesh buffer mapping failed";return false;}
+        std::memcpy(mapped,data,static_cast<std::size_t>(size));vkUnmapMemory(device_,*memory);return true;
     };
-    if (!createBuffer(sizeof(vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vertices.data(), &vertexBuffer_, &vertexMemory_)) return false;
-    if (!createBuffer(sizeof(indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT, indices.data(), &indexBuffer_, &indexMemory_)) return false;
-    indexCount_ = static_cast<std::uint32_t>(indices.size());
+    if(!createBuffer(mesh.vertices.size()*sizeof(SiwaMeshVertex),VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,mesh.vertices.data(),&vertexBuffer_,&vertexMemory_))return false;
+    if(!createBuffer(mesh.indices.size()*sizeof(std::uint32_t),VK_BUFFER_USAGE_INDEX_BUFFER_BIT,mesh.indices.data(),&indexBuffer_,&indexMemory_))return false;
+    indexCount_=static_cast<std::uint32_t>(mesh.indices.size());
+    __android_log_print(ANDROID_LOG_INFO,kLogTag,"Loaded demo.sdm: vertices=%zu indices=%u",mesh.vertices.size(),indexCount_);
     return true;
 }
 
