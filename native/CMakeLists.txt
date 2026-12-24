@@ -40,6 +40,7 @@ add_custom_target(siwadroid_shaders DEPENDS ${SHADER_HEADER})
 add_library(siwadroid_native SHARED
     platform/android/android_main.cpp
     renderer/vulkan/vulkan_renderer.cpp
+    renderer/vulkan/siwamesh_loader.cpp
 )
 
 add_dependencies(siwadroid_native siwadroid_shaders)
