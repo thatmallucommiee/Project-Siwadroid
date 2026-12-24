@@ -17,7 +17,7 @@ constexpr int kActivePollTimeoutMs = 16; // Conservative 60 Hz event polling.
 
 void appendJavaLog(android_app* app, const std::string& message) {
     if (app == nullptr || app->activity == nullptr ||
-        app->activity->vm == nullptr || app->activity->clazz == nullptr) return;
+        app->activity->vm == nullptr || app->activity->javaGameActivity == nullptr) return;
 
     JavaVM* vm = app->activity->vm;
     JNIEnv* env = nullptr;
@@ -30,14 +30,14 @@ void appendJavaLog(android_app* app, const std::string& message) {
         return;
     }
 
-    jclass activityClass = env->GetObjectClass(app->activity->clazz);
+    jclass activityClass = env->GetObjectClass(app->activity->javaGameActivity);
     if (activityClass != nullptr) {
         const jmethodID appendMethod = env->GetMethodID(
             activityClass, "appendNativeLog", "(Ljava/lang/String;)V");
         if (appendMethod != nullptr) {
             jstring javaMessage = env->NewStringUTF(message.c_str());
             if (javaMessage != nullptr) {
-                env->CallVoidMethod(app->activity->clazz, appendMethod, javaMessage);
+                env->CallVoidMethod(app->activity->javaGameActivity, appendMethod, javaMessage);
                 env->DeleteLocalRef(javaMessage);
             }
             if (env->ExceptionCheck()) {
