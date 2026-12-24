@@ -411,6 +411,8 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                         }
                     }
                 } else {
+                    appendProbeReport("  HAVOK_PARSE_FAILED wrapper=%zu chunk=%zu reason=%s",
+                        containerIndex, chunkIndex, tagfileError.c_str());
                     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Decoded Origins chunk is not a supported in-file TYPE TAG0: wrapper=%zu chunk=%zu: %s",
                         containerIndex, chunkIndex, tagfileError.c_str());
