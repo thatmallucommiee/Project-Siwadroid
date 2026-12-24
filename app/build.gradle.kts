@@ -1,3 +1,6 @@
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 
 
 plugins {
@@ -17,8 +20,8 @@ val generateSiwaMeshAsset by tasks.registering {
             floatArrayOf(-0.65f,0.45f,0f,0f,0f,1f,0f,0f)
         )
         val indices = intArrayOf(0,1,2,0,2,3)
-        val buffer = java.nio.ByteBuffer.allocate(16 + vertices.size * 32 + indices.size * 4)
-            .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val buffer = ByteBuffer.allocate(16 + vertices.size * 32 + indices.size * 4)
+            .order(ByteOrder.LITTLE_ENDIAN)
         buffer.put(byteArrayOf(0x53,0x44,0x4d,0x31))
         buffer.putShort(1.toShort())
         buffer.putShort(0.toShort())
