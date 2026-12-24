@@ -40,6 +40,7 @@ private:
     bool selectPhysicalDevice();
     bool createDevice();
     bool createSwapchain();
+    bool recreateSwapchain();
     void destroySwapchain();
 
     ANativeWindow* window_{nullptr};
@@ -57,6 +58,7 @@ private:
     VkSemaphore renderFinished_{VK_NULL_HANDLE};
     VkFence inFlight_{VK_NULL_HANDLE};
     std::vector<VkImage> swapchainImages_;
+    std::vector<VkImageLayout> swapchainImageLayouts_;
     VulkanDeviceReport report_{};
     std::string lastError_;
 };
