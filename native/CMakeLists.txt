@@ -44,7 +44,7 @@ add_library(siwadroid_native SHARED
     renderer/vulkan/siwamesh_loader.cpp
 )
 
-add_dependencies(siwadroid_native siwadroid_shaders)
+add_dependencies(siwadroid_native siwadroid_shaders siwadroid_oodle_build)
 target_include_directories(siwadroid_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${GENERATED_DIR})
 target_compile_options(siwadroid_native PRIVATE -Wall -Wextra -Wpedantic -Werror -Wno-missing-field-initializers)
 

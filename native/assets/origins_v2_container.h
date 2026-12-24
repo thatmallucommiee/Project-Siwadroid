@@ -48,4 +48,12 @@ bool parseOriginsV2Resource(
     std::string* error
 );
 
+bool decodeOriginsV2Chunk(
+    std::span<const std::uint8_t> bytes,
+    const ContainerRecord& container,
+    std::size_t chunkIndex,
+    std::vector<std::uint8_t>* output,
+    std::string* error
+);
+
 } // namespace siwadroid::origins

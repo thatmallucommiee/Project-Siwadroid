@@ -1,0 +1,17 @@
+[package]
+name = "siwadroid-oodle-decoder"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "siwadroid_oodle_decoder"
+crate-type = ["staticlib"]
+
+[dependencies]
+oozextract = { version = "=0.5.8", default-features = false }
+
+[profile.release]
+panic = "unwind"
+lto = true
+codegen-units = 1
