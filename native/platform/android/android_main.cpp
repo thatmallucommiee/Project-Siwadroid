@@ -76,10 +76,10 @@ extern "C" void android_main(android_app* app) {
         int events = 0;
         android_poll_source* source = nullptr;
         const int timeout = canRender ? 0 : -1;
-        while (ALooper_pollOnce(timeout, nullptr, &events,
-                                reinterpret_cast<void**>(&source)) >= 0) {
-            if (source != nullptr) source->process(app, source);
-            if (app->destroyRequested) break;
+        const int ident = ALooper_pollOnce(timeout, nullptr, &events,
+                                           reinterpret_cast<void**>(&source));
+        if (ident >= 0 && source != nullptr) {
+            source->process(app, source);
         }
         if (app->destroyRequested) break;
 
