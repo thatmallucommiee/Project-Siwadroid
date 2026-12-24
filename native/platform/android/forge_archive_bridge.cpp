@@ -178,8 +178,7 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                 const std::uint8_t* block = resource.data() + chunk.dataOffset;
                 // Codec-8 resources can contain raw blocks as well as Oodle blocks.
                 // Their small first wrappers are raw and must not be sent to Oodle.
-                if (chunk.storedSize < 2U || chunk.storedSize == chunk.decodedSize ||
-                    block[0] != 0x8cU || block[1] != 0x0aU) {
+                if (chunk.storedSize < 2U || block[0] != 0x8cU || block[1] != 0x0aU) {
                     continue;
                 }
 
