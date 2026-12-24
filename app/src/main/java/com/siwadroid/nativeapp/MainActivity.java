@@ -174,7 +174,7 @@ public final class MainActivity extends GameActivity {
                 + ". Native index count: " + nativeCount
                 + ". Decoded base chunks: " + decodedBaseChunks
                 + "; LOD chunks: " + decodedLodChunks + ".";
-            showScanResult(result, nativeGetProbeReport());
+            showScanResult(result, nativeGetIndexedArchiveCount());
         });
     }
 
