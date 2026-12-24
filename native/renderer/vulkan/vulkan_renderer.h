@@ -71,6 +71,9 @@ private:
     void destroyGraphicsResources();
     bool createDepthResources();
     void destroyDepthResources();
+    bool createMeshBuffers();
+    void destroyMeshBuffers();
+    std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags properties) const;
 
     ANativeWindow* window_{nullptr};
     VkInstance instance_{VK_NULL_HANDLE};
@@ -90,6 +93,11 @@ private:
     VkDeviceMemory depthMemory_{VK_NULL_HANDLE};
     VkImageView depthImageView_{VK_NULL_HANDLE};
     VkFormat depthFormat_{VK_FORMAT_D32_SFLOAT};
+    VkBuffer vertexBuffer_{VK_NULL_HANDLE};
+    VkDeviceMemory vertexMemory_{VK_NULL_HANDLE};
+    VkBuffer indexBuffer_{VK_NULL_HANDLE};
+    VkDeviceMemory indexMemory_{VK_NULL_HANDLE};
+    std::uint32_t indexCount_{0};
     std::chrono::steady_clock::time_point animationStart_{};
     std::chrono::steady_clock::time_point metricsStart_{};
     std::uint64_t metricsFrames_{0};
