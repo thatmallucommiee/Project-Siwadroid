@@ -15,6 +15,61 @@ namespace {
 constexpr const char* kLogTag = "SiwaDroidNative";
 constexpr const char* kSwapchainExtension = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
 
+using Matrix4 = std::array<float, 16>;
+
+Matrix4 multiply(const Matrix4& a, const Matrix4& b) {
+    Matrix4 out{};
+    for (std::size_t column=0; column<4; ++column)
+        for (std::size_t row=0; row<4; ++row)
+            for (std::size_t k=0; k<4; ++k)
+                out[column*4+row] += a[k*4+row] * b[column*4+k];
+    return out;
+}
+
+Matrix4 perspective(float aspect) {
+    constexpr float nearPlane=0.1F, farPlane=100.0F;
+    const float f=1.0F/std::tan(0.78539816339F*0.5F);
+    Matrix4 m{};
+    m[0]=f/aspect; m[5]=f;
+    m[10]=farPlane/(nearPlane-farPlane);
+    m[11]=-1.0F;
+    m[14]=(farPlane*nearPlane)/(nearPlane-farPlane);
+    return m;
+}
+
+Matrix4 lookAt(float eyeX,float eyeY,float eyeZ,float targetX,float targetY,float targetZ) {
+    const auto normalize=[](float x,float y,float z) {
+        const float length=std::sqrt(x*x+y*y+z*z);
+        return std::array<float,3>{x/length,y/length,z/length};
+    };
+    const auto cross=[](const std::array<float,3>& a,const std::array<float,3>& b) {
+        return std::array<float,3>{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+    };
+    const auto forward=normalize(targetX-eyeX,targetY-eyeY,targetZ-eyeZ);
+    const auto side=normalize(cross(forward,{0.0F,1.0F,0.0F}));
+    const auto up=cross(side,forward);
+    Matrix4 m{};
+    m[0]=side[0]; m[1]=up[0]; m[2]=-forward[0];
+    m[4]=side[1]; m[5]=up[1]; m[6]=-forward[1];
+    m[8]=side[2]; m[9]=up[2]; m[10]=-forward[2];
+    m[12]=-(side[0]*eyeX+side[1]*eyeY+side[2]*eyeZ);
+    m[13]=-(up[0]*eyeX+up[1]*eyeY+up[2]*eyeZ);
+    m[14]=forward[0]*eyeX+forward[1]*eyeY+forward[2]*eyeZ;
+    m[15]=1.0F;
+    return m;
+}
+
+Matrix4 modelTransform(float seconds) {
+    const float yaw=seconds*0.35F, pitch=std::sin(seconds*0.22F)*0.12F;
+    Matrix4 m{};
+    const float cy=std::cos(yaw), sy=std::sin(yaw), cx=std::cos(pitch), sx=std::sin(pitch);
+    m[0]=cy; m[1]=sx*sy; m[2]=-cx*sy;
+    m[4]=0.0F; m[5]=cx; m[6]=sx;
+    m[8]=sy; m[9]=-sx*cy; m[10]=cx*cy; m[15]=1.0F;
+    return m;
+}
+
+
 bool hasDeviceExtension(VkPhysicalDevice device, const char* name) {
     std::uint32_t count = 0;
     if (vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr) != VK_SUCCESS) return false;
@@ -479,7 +534,7 @@ bool VulkanRenderer::createGraphicsResources() {
     VkPushConstantRange pushRange{};
     pushRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pushRange.offset = 0;
-    pushRange.size = sizeof(float) * 2;
+    pushRange.size = sizeof(float) * 16;
     VkPipelineLayoutCreateInfo layoutInfo{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     layoutInfo.setLayoutCount = 1;
     layoutInfo.pSetLayouts = &textureSetLayout_;
@@ -629,11 +684,14 @@ bool VulkanRenderer::drawFrame() {
     vkCmdBindPipeline(commandBuffer_, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline_);
     const auto now = std::chrono::steady_clock::now();
     const float elapsed = std::chrono::duration<float>(now - animationStart_).count();
-    const float angle = elapsed * 0.75F;
-    const float aspect = static_cast<float>(swapchainExtent_.width) / static_cast<float>(swapchainExtent_.height);
-    const std::array<float, 2> push{angle, aspect};
+    const float aspect = static_cast<float>(swapchainExtent_.width) /
+                         static_cast<float>(swapchainExtent_.height);
+    const Matrix4 view = lookAt(0.0F, 0.15F, 3.2F, 0.0F, 0.0F, 0.0F);
+    const Matrix4 model = modelTransform(elapsed);
+    const Matrix4 viewProjection = multiply(perspective(aspect), view);
+    const Matrix4 mvp = multiply(viewProjection, model);
     vkCmdPushConstants(commandBuffer_, pipelineLayout_, VK_SHADER_STAGE_VERTEX_BIT, 0,
-                       static_cast<std::uint32_t>(sizeof(push)), push.data());
+                       static_cast<std::uint32_t>(sizeof(mvp)), mvp.data());
     vkCmdBindDescriptorSets(commandBuffer_, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 0, 1, &textureDescriptorSet_, 0, nullptr);
     const VkDeviceSize vertexOffset = 0;
     vkCmdBindVertexBuffers(commandBuffer_, 0, 1, &vertexBuffer_, &vertexOffset);
