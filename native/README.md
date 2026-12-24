@@ -9,7 +9,7 @@ This directory contains the native ARM64 engine prototype. The active Android ap
 - Physical-device enumeration and selection of a graphics queue that can present to the Android surface.
 - Logical device and swapchain creation.
 - Command buffer, semaphore and fence setup.
-- One clear-color render/present path using swapchain transfer-destination images.
+- A shader-driven Vulkan triangle pipeline using a render pass, image views, framebuffers, embedded SPIR-V, and per-swapchain-image presentation semaphores (new source; validation build/device proof pending).
 - A one-shot Android native-window diagnostic fallback if Vulkan initialization or frame presentation fails; it paints a visible Egypt-colour test card and logs the Vulkan failure.
 - A 16 ms active event-poll interval to avoid the previous zero-timeout busy loop while the FIFO-present path is active.
 - Swapchain out-of-date/suboptimal recovery path in source.
@@ -24,9 +24,9 @@ https://github.com/thatmallucommiee/Project-Siwadroid/actions/runs/51537848540
 
 - The new visible diagnostic fallback has compiled in CI but has not yet been confirmed on the POCO X7 5G.
 - The primary Vulkan path still presents a flat clear colour only; the fallback is a one-shot CPU-drawn diagnostic card, not a Vulkan scene or game renderer.
-- The app has not yet been confirmed running on the POCO X7 5G.
+- The POCO X7 has shown the native software diagnostic fallback, but the new Vulkan triangle path has not yet been validated on the device.
 - Vulkan device selection, swapchain creation and clear presentation have not been device-verified on Mali-G615.
-- No triangle, depth buffer, shader pipeline, material system or textured mesh yet.
+- The first shader-driven triangle pipeline is now in source; depth buffering, textured meshes, materials and GPU device validation remain outstanding.
 - No Origins archive parser, asset converter or native asset loader yet.
 - No scene graph, animation, physics, audio or gameplay.
 - Swapchain recreation and per-image presentation synchronization are implemented in source but still require validation on the POCO X7/Mali-G615.
