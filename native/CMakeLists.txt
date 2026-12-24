@@ -76,14 +76,23 @@ add_library(siwadroid_native SHARED
 
 add_dependencies(siwadroid_native siwadroid_shaders siwadroid_oodle_build)
 target_include_directories(siwadroid_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${GENERATED_DIR})
-target_compile_options(siwadroid_native PRIVATE -Wall -Wextra -Wpedantic -Werror -Wno-missing-field-initializers)
+target_compile_options(siwadroid_native PRIVATE
+    -Wall -Wextra -Wpedantic -Werror -Wno-missing-field-initializers
+    -fvisibility=default
+)
 
 # GameActivity's JNI entry points live in the Prefab static archive. The native
 # app does not reference initializeNativeCode from C++, so the linker can omit
 # that object and leave GameActivity's Java native method unresolved at runtime.
 # Keep the JNI entry point reachable in the final shared library.
 set(CMAKE_SHARED_LINKER_FLAGS
-    "${CMAKE_SHARED_LINKER_FLAGS} -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"
+    "${CMAKE_SHARED_LINKER_FLAGS}"
+    " -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"
+    " -u Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan"
+    " -u Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive"
+    " -u Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount"
+    " -u Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource"
+    " -u Java_com_siwadroid_nativeapp_MainActivity_nativeGetProbeReport"
 )
 
 find_library(android-lib android REQUIRED)
