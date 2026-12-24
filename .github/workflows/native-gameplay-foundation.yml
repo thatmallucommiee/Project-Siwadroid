@@ -62,6 +62,17 @@ jobs:
             -o /tmp/siwadroid-forge-v28-tests
           /tmp/siwadroid-forge-v28-tests
 
+      - name: Compile and run Origins compression-stream tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \
+            -I native \
+            native/assets/forge/forge_compression_stream.cpp \
+            native/tests/forge_compression_stream_test.cpp \
+            -o /tmp/siwadroid-forge-compression-tests
+          /tmp/siwadroid-forge-compression-tests
+
       - name: Compile and run Forge resource-block tests
         shell: bash
         run: |
