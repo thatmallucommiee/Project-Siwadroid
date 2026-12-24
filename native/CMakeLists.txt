@@ -8,6 +8,32 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(game-activity REQUIRED CONFIG)
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 find_program(GLSLC glslc REQUIRED)
+find_program(CARGO cargo REQUIRED)
+
+if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
+    message(FATAL_ERROR "SiwaDroid Oodle decoder currently supports arm64-v8a only")
+endif()
+
+set(RUST_TARGET aarch64-linux-android)
+set(RUST_TARGET_DIR ${CMAKE_CURRENT_BINARY_DIR}/rust-target)
+set(RUST_OODLE_LIB ${RUST_TARGET_DIR}/${RUST_TARGET}/release/libsiwadroid_oodle_decoder.a)
+set(RUST_LINKER ${CMAKE_ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang)
+add_custom_command(
+    OUTPUT ${RUST_OODLE_LIB}
+    COMMAND ${CMAKE_COMMAND} -E env
+        CARGO_TARGET_DIR=${RUST_TARGET_DIR}
+        CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${RUST_LINKER}
+        cargo build --manifest-path ${CMAKE_CURRENT_SOURCE_DIR}/oodle_decoder/Cargo.toml
+            --target ${RUST_TARGET} --release
+    DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/oodle_decoder/Cargo.toml
+        ${CMAKE_CURRENT_SOURCE_DIR}/oodle_decoder/src/lib.rs
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/oodle_decoder
+    VERBATIM
+)
+add_custom_target(siwadroid_oodle_build DEPENDS ${RUST_OODLE_LIB})
+add_library(siwadroid_oodle STATIC IMPORTED GLOBAL)
+set_target_properties(siwadroid_oodle PROPERTIES IMPORTED_LOCATION ${RUST_OODLE_LIB})
 
 set(SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/renderer/vulkan/shaders)
 set(GENERATED_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -39,6 +65,7 @@ add_custom_target(siwadroid_shaders DEPENDS ${SHADER_HEADER})
 
 add_library(siwadroid_native SHARED
     assets/origins_v2_container.cpp
+    assets/origins_v2_decode.cpp
     platform/android/android_main.cpp
     renderer/vulkan/vulkan_renderer.cpp
     renderer/vulkan/siwamesh_loader.cpp
@@ -65,4 +92,7 @@ target_link_libraries(siwadroid_native PRIVATE
     ${android-lib}
     ${log-lib}
     ${vulkan-lib}
+    siwadroid_oodle
+    dl
+    m
 )
