@@ -66,6 +66,8 @@ private:
     bool createSwapchain();
     bool recreateSwapchain();
     void destroySwapchain();
+    bool createGraphicsResources();
+    void destroyGraphicsResources();
 
     ANativeWindow* window_{nullptr};
     VkInstance instance_{VK_NULL_HANDLE};
@@ -76,6 +78,10 @@ private:
     VkSwapchainKHR swapchain_{VK_NULL_HANDLE};
     VkFormat swapchainFormat_{VK_FORMAT_UNDEFINED};
     VkExtent2D swapchainExtent_{};
+    VkRenderPass renderPass_{VK_NULL_HANDLE};
+    VkPipelineLayout pipelineLayout_{VK_NULL_HANDLE};
+    VkPipeline graphicsPipeline_{VK_NULL_HANDLE};
+    std::vector<VkFramebuffer> framebuffers_;
     VkCommandPool commandPool_{VK_NULL_HANDLE};
     VkCommandBuffer commandBuffer_{VK_NULL_HANDLE};
     VkSemaphore imageAvailable_{VK_NULL_HANDLE};
