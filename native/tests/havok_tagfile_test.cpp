@@ -145,6 +145,15 @@ int main() {
     if (!check(findTagfileField(layout,1,"value",&rootField,&error),
                "field lookup succeeds")) return 1;
     if (!check(rootField.typeIndex==2,"field lookup returns matching type")) return 1;
+    siwadroid::havok::TagfileValueRef rootValue{};
+    if (!check(siwadroid::havok::locateTagfileItemField(
+                   layout,bytes,1,"value",&rootValue,&error),
+               "object field location resolves into DATA")) return 1;
+    std::uint64_t integerValue=0;
+    if (!check(siwadroid::havok::readTagfileUnsigned(
+                   layout,bytes,rootValue,&integerValue,&error),
+               "typed integer field reads")) return 1;
+    if (!check(integerValue==42,"typed integer field value matches DATA")) return 1;
 
     auto bad = bytes;
     bad[0] = 0; bad[1] = 0; bad[2] = 0; bad[3] = 7;
