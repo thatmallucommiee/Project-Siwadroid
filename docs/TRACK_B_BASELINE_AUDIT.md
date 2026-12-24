@@ -2,7 +2,7 @@
 
 **Branch:** `track-b-fuzzy-native-runtime`  
 **Audit date:** 2026-12-24  
-**Status:** Source audit complete; CI build in progress; POCO X7 device validation not yet performed.
+**Status:** Baseline source fixes and ARM64 CI build verified; Vulkan capability-report implementation committed; its CI run is pending. POCO X7 device validation has not been performed.
 
 ## Existing implementation
 
@@ -44,6 +44,14 @@ The CMake target currently compiles `android_main.cpp` and `vulkan_renderer.cpp`
 
 **Change:** Added `track-b-fuzzy-native-runtime` to push and pull-request branch filters.
 
+### 6. Vulkan startup capability diagnostics
+
+**Finding:** The renderer logged only the physical-device name, Vulkan API version, vendor ID and device ID. That was not enough to make a useful Mali compatibility assessment.
+
+**Change:** Added a structured startup report for device type and driver version; key image, buffer and descriptor limits; graphics queue family/count/flags; device-extension count; device-local heap capacity; availability of geometry shader, tessellation shader, sparse binding and sampler anisotropy; and Android surface image/extent/format limits.
+
+**Important interpretation:** Optional feature values are queried capability flags only; they are not enabled on the logical device. The reported device-local heap total is the size of Vulkan-declared device-local heaps, not free memory, a runtime memory budget, or guaranteed game-allocatable memory.
+
 ## Remaining baseline gaps
 
 - Device launch and Vulkan clear presentation on POCO X7/Mali-G615 remain unverified.
@@ -51,7 +59,7 @@ The CMake target currently compiles `android_main.cpp` and `vulkan_renderer.cpp`
 - The frame loop does not yet use Android Frame Pacing / Swappy or a measured pacing strategy.
 - No touch/gamepad input callback is wired into engine input yet.
 - No surface-loss recovery path; surface loss currently requires lifecycle/surface recreation.
-- No explicit GPU/CPU/memory/thermal telemetry beyond basic device identity logging.
+- Startup Vulkan limits and declared device-local heap capacity are now logged; runtime free-memory budget, GPU/CPU utilization, frame-time and thermal telemetry remain absent.
 - No triangle, depth, textured mesh or shader pipeline.
 - `EngineHost` and JNI scaffolds need either deliberate integration or removal after the active app architecture is finalized.
 
@@ -70,7 +78,7 @@ The CMake target currently compiles `android_main.cpp` and `vulkan_renderer.cpp`
 - [x] Out-of-date/suboptimal swapchain recreation implemented.
 - [x] Android resume/focus state separated.
 - [x] CI push trigger added for Track B.
-- [ ] CI build and APK verification passed.
+- [x] Baseline CI ARM64 build and APK verification passed on commit `aa14a72` (run #38).\n- [ ] CI build and APK verification for the capability-report changes (run #41; queued at documentation update).
 - [ ] POCO X7 app launch verified.
 - [ ] Mali Vulkan clear/present verified.
 - [ ] Triangle and textured-mesh rendering verified.
