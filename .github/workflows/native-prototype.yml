@@ -139,6 +139,16 @@ jobs:
             native/tests/origins_forge_v28_index_test.cpp \
             -o "${RUNNER_TEMP}/origins-forge-v28-index-test"
           "${RUNNER_TEMP}/origins-forge-v28-index-test"
+      - name: Test native Havok TAG0 parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \
+            -I native/assets \
+            native/assets/havok_tagfile.cpp \
+            native/tests/havok_tagfile_test.cpp \
+            -o "${RUNNER_TEMP}/havok-tagfile-test"
+          "${RUNNER_TEMP}/havok-tagfile-test"
       - name: Reject compatibility runtime dependencies in native target
         shell: bash
         run: |
