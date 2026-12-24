@@ -10,6 +10,7 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
+#include <cstdarg>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -39,6 +40,39 @@ struct ForgeArchive {
 
 std::mutex gArchiveMutex;
 std::vector<std::unique_ptr<ForgeArchive>> gArchives;
+
+std::mutex gReportMutex;
+std::string gProbeReport;
+constexpr std::size_t kMaxProbeReportBytes = 512U * 1024U;
+
+void resetProbeReport() {
+    std::lock_guard<std::mutex> lock(gReportMutex);
+    gProbeReport.clear();
+    gProbeReport = "SiwaDroid Origins resource report\\n";
+}
+
+void appendProbeReport(const char* format, ...) {
+    if (format == nullptr) return;
+    char line[2048]{};
+    va_list args;
+    va_start(args, format);
+    const int written = std::vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    if (written <= 0) return;
+
+    std::lock_guard<std::mutex> lock(gReportMutex);
+    if (gProbeReport.size() >= kMaxProbeReportBytes) return;
+    const std::size_t length = std::min<std::size_t>(
+        static_cast<std::size_t>(written), sizeof(line) - 1U);
+    const std::size_t remaining = kMaxProbeReportBytes - gProbeReport.size();
+    gProbeReport.append(line, std::min(length, remaining));
+    if (gProbeReport.size() < kMaxProbeReportBytes) gProbeReport.push_back('\\n');
+}
+
+std::string getProbeReport() {
+    std::lock_guard<std::mutex> lock(gReportMutex);
+    return gProbeReport;
+}
 
 bool readArchiveAt(void* context, std::uint64_t offset,
                    std::uint8_t* destination, std::size_t length) {
@@ -111,6 +145,8 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> lock(gArchiveMutex);
     gArchives.clear();
+    resetProbeReport();
+    appendProbeReport("Beginning user-selected Origins Forge scan");
     __android_log_print(ANDROID_LOG_INFO, kTag, "Beginning user-selected Origins Forge scan");
 }
 
