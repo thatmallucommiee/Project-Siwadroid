@@ -51,7 +51,7 @@ public final class MainActivity extends GameActivity {
                 + android.os.Build.MODEL + "; Android API " + android.os.Build.VERSION.SDK_INT);
         writeLog("INFO", "ABI: " + android.os.Build.SUPPORTED_ABIS[0]);
         writeLog("INFO", "Log destination: Download/SiwaDroid/logs");
-        getWindow().getDecorView().postDelayed(this::showForgeImportPrompt, 400L);
+        writeLog("INFO", "Native gameplay input path is active; Forge inspection is no longer forced at launch");
     }
 
     private void showForgeImportPrompt() {
