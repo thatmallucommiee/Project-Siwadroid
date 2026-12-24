@@ -65,9 +65,7 @@ bool readExact(int fd, std::uint64_t fileSize, std::uint64_t offset,
 }
 
 std::string classifyPayload(const std::uint32_t decodedSize,
-                            const std::uint32_t storedSize,
-                            const std::uint8_t marker0,
-                            const std::uint8_t marker1) {
+                            const std::uint32_t storedSize) {
     if (decodedSize == storedSize) return "equal-size (raw candidate)";
     // These bytes are inside the compressed payload. They are not the
     // Forge compression-section codec selector and cannot identify Oodle.
@@ -151,8 +149,7 @@ bool inspectForgeResourceBlocks(const int fd, const std::uint64_t fileSize,
         block.checksumField = checksumField;
         block.payloadMarker0 = marker0;
         block.payloadMarker1 = marker1;
-        block.payloadKind = classifyPayload(
-            decodedSize, storedSize, marker0, marker1);
+        block.payloadKind = classifyPayload(decodedSize, storedSize);
         result->blocks.push_back(std::move(block));
 
         if (decodedSize > std::numeric_limits<std::uint64_t>::max() -
