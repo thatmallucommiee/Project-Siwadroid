@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <sstream>
 #include <string>
-#include <unistd.h>
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_siwadroid_nativeapp_MainActivity_nativeInspectForge(
@@ -20,7 +19,6 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeInspectForge(
     std::string error;
     const bool success = siwadroid::assets::inspectForgeV28(
         fileDescriptor, static_cast<std::uint64_t>(fileSize), &inspection, &error);
-    close(fileDescriptor);
 
     std::ostringstream report;
     if (!success) {
