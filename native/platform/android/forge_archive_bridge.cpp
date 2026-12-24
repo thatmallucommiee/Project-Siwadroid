@@ -14,6 +14,7 @@
 #include <span>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <unistd.h>
 #include <vector>
 
@@ -26,6 +27,8 @@ struct ForgeArchive {
     std::uint64_t size{};
     std::string name;
     siwadroid::origins::ForgeV28Index index;
+    std::unordered_map<std::string, siwadroid::origins::ForgeV28Entry> selectedEntries;
+    std::unordered_set<std::string> duplicateEntries;
 
     ~ForgeArchive() {
         if (fd >= 0) close(fd);
@@ -108,9 +111,41 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive(
         return JNI_FALSE;
     }
 
+    // Cache only the Origins asset names needed by this initial native decode path.
+    // Each archive's name/offset tables are walked once, not once per requested LOD.
+    constexpr std::array<const char*, 5> wantedNames{
+        "EGY_RUI_Block_Stone_02A",
+        "EGY_RUI_Block_Stone_02A_LOD0",
+        "EGY_RUI_Block_Stone_02A_LOD1",
+        "EGY_RUI_Block_Stone_02A_LOD2",
+        "EGY_RUI_Block_Stone_02A_LOD3"
+    };
+    for (std::uint32_t index = 0; index < archive->index.entryCount; ++index) {
+        siwadroid::origins::ForgeV28Entry entry{};
+        if (!siwadroid::origins::readOriginsForgeV28Entry(
+                archive->index, readArchiveAt, archive.get(), index, &entry, &error)) {
+            __android_log_print(ANDROID_LOG_WARN, kTag,
+                "Stopping name-table scan for %s at entry %u: %s",
+                archive->name.c_str(), index, error.c_str());
+            break;
+        }
+        for (const char* wanted : wantedNames) {
+            if (entry.name != wanted) continue;
+            const std::string key(wanted);
+            if (archive->selectedEntries.find(key) != archive->selectedEntries.end()) {
+                archive->selectedEntries.erase(key);
+                archive->duplicateEntries.insert(key);
+                continue;
+            }
+            if (archive->duplicateEntries.find(key) == archive->duplicateEntries.end()) {
+                archive->selectedEntries.emplace(key, entry);
+            }
+        }
+    }
     __android_log_print(ANDROID_LOG_INFO, kTag,
-                        "Indexed Origins Forge v28 archive: %s entries=%u size=%llu",
+                        "Indexed Origins Forge v28 archive: %s entries=%u selected=%zu duplicate-names=%zu size=%llu",
                         archive->name.c_str(), archive->index.entryCount,
+                        archive->selectedEntries.size(), archive->duplicateEntries.size(),
                         static_cast<unsigned long long>(archive->size));
     {
         std::lock_guard<std::mutex> lock(gArchiveMutex);
@@ -133,12 +168,16 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
 
     std::lock_guard<std::mutex> lock(gArchiveMutex);
     for (const auto& archive : gArchives) {
-        siwadroid::origins::ForgeV28Entry entry{};
         std::string error;
-        if (!siwadroid::origins::findOriginsForgeV28Entry(
-                archive->index, readArchiveAt, archive.get(), name, &entry, &error)) {
+        if (archive->duplicateEntries.find(name) != archive->duplicateEntries.end()) {
+            __android_log_print(ANDROID_LOG_WARN, kTag,
+                "Origins resource name is duplicated in archive %s: %s",
+                archive->name.c_str(), name.c_str());
             continue;
         }
+        const auto selected = archive->selectedEntries.find(name);
+        if (selected == archive->selectedEntries.end()) continue;
+        const auto& entry = selected->second;
 
         std::vector<std::uint8_t> resource;
         if (!siwadroid::origins::readOriginsForgeV28Resource(
