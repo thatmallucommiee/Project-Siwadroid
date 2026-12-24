@@ -1,5 +1,6 @@
 #include "assets/origins_forge_v28_index.h"
 #include "assets/origins_v2_container.h"
+#include "assets/havok_tagfile.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -172,6 +173,16 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
             if (container.codecTypeByte != 8U) continue;
             for (std::size_t chunkIndex = 0; chunkIndex < container.chunks.size(); ++chunkIndex) {
                 const auto& chunk = container.chunks[chunkIndex];
+                if (chunk.dataOffset > resource.size() || chunk.storedSize > resource.size() - chunk.dataOffset)
+                    continue;
+                const std::uint8_t* block = resource.data() + chunk.dataOffset;
+                // Codec-8 resources can contain raw blocks as well as Oodle blocks.
+                // Their small first wrappers are raw and must not be sent to Oodle.
+                if (chunk.storedSize < 2U || chunk.storedSize == chunk.decodedSize ||
+                    block[0] != 0x8cU || block[1] != 0x0aU) {
+                    continue;
+                }
+
                 std::vector<std::uint8_t> decoded;
                 if (!siwadroid::origins::decodeOriginsV2Chunk(
                         resource, container, chunkIndex, &decoded, &error)) {
@@ -185,9 +196,25 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                     "Origins chunk decoded: wrapper=%zu chunk=%zu bytes=%zu fnv1a64=%016llx",
                     containerIndex, chunkIndex, decoded.size(),
                     static_cast<unsigned long long>(hash));
+
+                siwadroid::havok::TagfileInfo tagfile{};
+                std::string tagfileError;
+                if (siwadroid::havok::inspectTagfile(decoded, &tagfile, &tagfileError)) {
+                    const std::string sdk(tagfile.sdkVersion.begin(), tagfile.sdkVersion.end());
+                    __android_log_print(ANDROID_LOG_INFO, kTag,
+                        "Havok TAG0 decoded: SDKV=%s supported=%u sections=%u DATA=%u TYPE/TCRF=%u ITEM=%u PTCH=%u TSTR=%u TBOD=%u",
+                        sdk.c_str(), tagfile.supportedSdkVersion ? 1U : 0U,
+                        tagfile.sectionCount, tagfile.dataSectionCount,
+                        tagfile.typeSectionCount, tagfile.itemSectionCount,
+                        tagfile.patchSectionCount, tagfile.typeStringSectionCount,
+                        tagfile.typeBodySectionCount);
+                } else {
+                    __android_log_print(ANDROID_LOG_INFO, kTag,
+                        "Decoded Origins chunk is not a TAG0 structure: wrapper=%zu chunk=%zu: %s",
+                        containerIndex, chunkIndex, tagfileError.c_str());
+                }
                 ++decodedCount;
-            }
-        }
+            }        }
         return decodedCount;
     }
 
