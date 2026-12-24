@@ -35,14 +35,17 @@ class ForgeLodProbeTests(unittest.TestCase):
         }
         index = root / "index.json"
         index.write_text(json.dumps(report), encoding="utf-8")
-        return archive, index, names
+        return archive, index, names, payloads
 
-    def test_compares_prefixes_and_reports_exact_custom_magic(self):
+    def test_reads_complete_payloads_and_compares_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
-            archive, index, names = self.fixture(Path(tmp))
+            archive, index, names, payloads = self.fixture(Path(tmp))
             before = archive.read_bytes()
-            result = probe.probe_lods(archive, index, names, 32)
-            self.assertEqual(len(result["resources"]), 2)
+            result = probe.probe_lods(archive, index, names)
+            self.assertEqual([r["bytes_read"] for r in result["resources"]],
+                             [len(p) for p in payloads])
+            self.assertEqual(bytes.fromhex(result["resources"][0]["full_payload_hex"]),
+                             payloads[0])
             self.assertEqual(result["resources"][0]["custom_prefix_offsets"], [0])
             self.assertEqual(result["cross_resource_byte_agreement"]["identical_ranges"][0],
                              {"start": 0, "end_exclusive": 8, "length": 8})
@@ -50,24 +53,27 @@ class ForgeLodProbeTests(unittest.TestCase):
 
     def test_rejects_missing_name(self):
         with tempfile.TemporaryDirectory() as tmp:
-            archive, index, _ = self.fixture(Path(tmp))
+            archive, index, _, _ = self.fixture(Path(tmp))
             with self.assertRaisesRegex(probe.ProbeError, "expected exactly one"):
-                probe.probe_lods(archive, index, ["missing"], 32)
+                probe.probe_lods(archive, index, ["missing"])
 
     def test_rejects_archive_size_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
-            archive, index, names = self.fixture(Path(tmp))
+            archive, index, names, _ = self.fixture(Path(tmp))
             report = json.loads(index.read_text(encoding="utf-8"))
             report["file_size"] += 1
             index.write_text(json.dumps(report), encoding="utf-8")
             with self.assertRaisesRegex(probe.ProbeError, "does not match"):
-                probe.probe_lods(archive, index, names, 32)
+                probe.probe_lods(archive, index, names)
 
-    def test_rejects_invalid_prefix_limit(self):
+    def test_rejects_resource_over_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
-            archive, index, names = self.fixture(Path(tmp))
-            with self.assertRaisesRegex(probe.ProbeError, "prefix_bytes"):
-                probe.probe_lods(archive, index, names, 0)
+            archive, index, names, _ = self.fixture(Path(tmp))
+            report = json.loads(index.read_text(encoding="utf-8"))
+            report["entries"][0]["stored_size"] = probe.MAX_RESOURCE_BYTES + 1
+            index.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(probe.ProbeError, "invalid or excessive"):
+                probe.probe_lods(archive, index, names)
 
 
 if __name__ == "__main__":
