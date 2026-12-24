@@ -208,10 +208,16 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive(
     return JNI_TRUE;
 }
 
-extern "C" JNIEXPORT jint JNICALL
-Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount(JNIEnv*, jclass) {
-    std::lock_guard<std::mutex> lock(gArchiveMutex);
-    return static_cast<jint>(gArchives.size());
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount(JNIEnv* env, jclass) {
+    std::size_t count = 0;
+    {
+        std::lock_guard<std::mutex> lock(gArchiveMutex);
+        count = gArchives.size();
+    }
+    appendProbeReport("INDEXED_ARCHIVE_COUNT %zu", count);
+    const std::string report = getProbeReport();
+    return env->NewStringUTF(report.c_str());
 }
 
 extern "C" JNIEXPORT jint JNICALL
@@ -429,8 +435,3 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
     return 0;
 }
 
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_siwadroid_nativeapp_MainActivity_nativeGetProbeReport(JNIEnv* env, jclass) {
-    const std::string report = getProbeReport();
-    return env->NewStringUTF(report.c_str());
-}
