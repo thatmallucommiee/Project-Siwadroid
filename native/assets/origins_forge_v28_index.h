@@ -31,6 +31,8 @@ struct ForgeV28Entry {
     std::string name;
 };
 
+using ForgeV28EntryVisitor = bool (*)(void* context, const ForgeV28Entry& entry);
+
 // Supports the observed single-chunk Scimitar/Origins Forge v28 index.
 // Parsing is lazy and does not load or decode the archive payload.
 bool parseOriginsForgeV28Index(std::uint64_t fileSize, ForgeReadAt readAt,
@@ -40,6 +42,12 @@ bool parseOriginsForgeV28Index(std::uint64_t fileSize, ForgeReadAt readAt,
 bool readOriginsForgeV28Entry(const ForgeV28Index& index, ForgeReadAt readAt,
                               void* context, std::uint32_t entryIndex,
                               ForgeV28Entry* output, std::string* error);
+
+// Visits the table in bounded 4,096-entry windows to avoid a random read per entry.
+// Returning false from the visitor stops iteration successfully.
+bool visitOriginsForgeV28Entries(const ForgeV28Index& index, ForgeReadAt readAt,
+                                 void* readContext, ForgeV28EntryVisitor visitor,
+                                 void* visitorContext, std::string* error);
 
 bool findOriginsForgeV28Entry(const ForgeV28Index& index, ForgeReadAt readAt,
                               void* context, std::string_view exactName,
