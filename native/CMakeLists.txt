@@ -15,6 +15,12 @@ add_library(siwadroid_native SHARED
 target_include_directories(siwadroid_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(siwadroid_native PRIVATE -Wall -Wextra -Wpedantic -Werror -Wno-missing-field-initializers)
 
+# GameActivity's JNI entry point is pulled from a static archive. Keep it
+# reachable even when the linker performs section/archive dead stripping.
+target_link_options(siwadroid_native PRIVATE
+    "-Wl,-u,Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"
+)
+
 find_library(android-lib android REQUIRED)
 find_library(log-lib log REQUIRED)
 find_library(vulkan-lib vulkan REQUIRED)
