@@ -1,6 +1,7 @@
 #pragma once
 
 #include <android/native_window.h>
+#include <android/asset_manager.h>
 #ifndef VK_USE_PLATFORM_ANDROID_KHR
 #define VK_USE_PLATFORM_ANDROID_KHR 1
 #endif
@@ -54,7 +55,7 @@ public:
     VulkanRenderer(const VulkanRenderer&) = delete;
     VulkanRenderer& operator=(const VulkanRenderer&) = delete;
 
-    bool initialize(ANativeWindow* window);
+    bool initialize(ANativeWindow* window, AAssetManager* assets);
     void shutdown();
     bool drawFrame();
     [[nodiscard]] const VulkanDeviceReport& deviceReport() const { return report_; }
@@ -78,6 +79,7 @@ private:
     std::uint32_t findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags properties) const;
 
     ANativeWindow* window_{nullptr};
+    AAssetManager* assets_{nullptr};
     VkInstance instance_{VK_NULL_HANDLE};
     VkPhysicalDevice physicalDevice_{VK_NULL_HANDLE};
     VkDevice device_{VK_NULL_HANDLE};
