@@ -37,7 +37,7 @@ bool VulkanRenderer::initialize(ANativeWindow* window) {
         lastError_ = "Android window is null";
         return false;
     }
-    if (!createInstance() || !selectPhysicalDevice() || !createDevice() || !createMeshBuffers() || !createSwapchain()) {
+    if (!createInstance() || !selectPhysicalDevice() || !createDevice() || !createMeshBuffers() || !createTextureResources() || !createSwapchain()) {
         shutdown();
         return false;
     }
@@ -479,6 +479,8 @@ bool VulkanRenderer::createGraphicsResources() {
     pushRange.offset = 0;
     pushRange.size = sizeof(float) * 2;
     VkPipelineLayoutCreateInfo layoutInfo{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    layoutInfo.setLayoutCount = 1;
+    layoutInfo.pSetLayouts = &textureSetLayout_;
     layoutInfo.pushConstantRangeCount = 1;
     layoutInfo.pPushConstantRanges = &pushRange;
     result = vkCreatePipelineLayout(device_, &layoutInfo, nullptr, &pipelineLayout_);
@@ -630,6 +632,7 @@ bool VulkanRenderer::drawFrame() {
     const std::array<float, 2> push{angle, aspect};
     vkCmdPushConstants(commandBuffer_, pipelineLayout_, VK_SHADER_STAGE_VERTEX_BIT, 0,
                        static_cast<std::uint32_t>(sizeof(push)), push.data());
+    vkCmdBindDescriptorSets(commandBuffer_, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout_, 0, 1, &textureDescriptorSet_, 0, nullptr);
     const VkDeviceSize vertexOffset = 0;
     vkCmdBindVertexBuffers(commandBuffer_, 0, 1, &vertexBuffer_, &vertexOffset);
     vkCmdBindIndexBuffer(commandBuffer_, indexBuffer_, 0, VK_INDEX_TYPE_UINT16);
@@ -840,6 +843,122 @@ bool VulkanRenderer::createMeshBuffers() {
     return true;
 }
 
+bool VulkanRenderer::createTextureResources() {
+    constexpr std::uint32_t width = 64, height = 64;
+    constexpr VkFormat format = VK_FORMAT_R8G8B8A8_UNORM;
+    VkFormatProperties props{};
+    vkGetPhysicalDeviceFormatProperties(physicalDevice_, format, &props);
+    const VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+    if ((props.optimalTilingFeatures & needed) != needed) {
+        lastError_ = "RGBA8 texture format lacks sampled/transfer support"; return false;
+    }
+    std::array<std::uint8_t, width * height * 4> pixels{};
+    for (std::uint32_t y=0; y<height; ++y) for (std::uint32_t x=0; x<width; ++x) {
+        const bool a = ((x/8U)+(y/8U))%2U == 0U;
+        const std::size_t p = (static_cast<std::size_t>(y)*width+x)*4U;
+        pixels[p]=a?235U:28U; pixels[p+1]=a?190U:48U; pixels[p+2]=a?92U:115U; pixels[p+3]=255U;
+    }
+    VkBuffer staging=VK_NULL_HANDLE; VkDeviceMemory stagingMemory=VK_NULL_HANDLE;
+    VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bi.size=pixels.size(); bi.usage=VK_BUFFER_USAGE_TRANSFER_SRC_BIT; bi.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
+    VkResult result=vkCreateBuffer(device_,&bi,nullptr,&staging);
+    if(result!=VK_SUCCESS){lastError_="Texture staging buffer creation failed";return false;}
+    VkMemoryRequirements br{}; vkGetBufferMemoryRequirements(device_,staging,&br);
+    const auto host=findMemoryType(br.memoryTypeBits,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if(host==UINT32_MAX){lastError_="No coherent host memory for texture staging";vkDestroyBuffer(device_,staging,nullptr);return false;}
+    VkMemoryAllocateInfo ba{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO}; ba.allocationSize=br.size; ba.memoryTypeIndex=host;
+    result=vkAllocateMemory(device_,&ba,nullptr,&stagingMemory);
+    if(result==VK_SUCCESS) result=vkBindBufferMemory(device_,staging,stagingMemory,0);
+    if(result==VK_SUCCESS){void* mapped=nullptr;result=vkMapMemory(device_,stagingMemory,0,pixels.size(),0,&mapped);
+        if(result==VK_SUCCESS){std::memcpy(mapped,pixels.data(),pixels.size());vkUnmapMemory(device_,stagingMemory);}}
+    if(result!=VK_SUCCESS){lastError_="Texture staging memory setup failed";if(stagingMemory)vkFreeMemory(device_,stagingMemory,nullptr);vkDestroyBuffer(device_,staging,nullptr);return false;}
+
+    VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    ii.imageType=VK_IMAGE_TYPE_2D;ii.format=format;ii.extent={width,height,1};ii.mipLevels=1;ii.arrayLayers=1;
+    ii.samples=VK_SAMPLE_COUNT_1_BIT;ii.tiling=VK_IMAGE_TILING_OPTIMAL;
+    ii.usage=VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT;ii.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
+    result=vkCreateImage(device_,&ii,nullptr,&textureImage_);
+    if(result==VK_SUCCESS){VkMemoryRequirements ir{};vkGetImageMemoryRequirements(device_,textureImage_,&ir);
+        auto type=findMemoryType(ir.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if(type==UINT32_MAX){lastError_="No device-local memory for texture";result=VK_ERROR_FEATURE_NOT_PRESENT;}
+        else{VkMemoryAllocateInfo ia{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};ia.allocationSize=ir.size;ia.memoryTypeIndex=type;
+            result=vkAllocateMemory(device_,&ia,nullptr,&textureMemory_);
+            if(result==VK_SUCCESS)result=vkBindImageMemory(device_,textureImage_,textureMemory_,0);}}
+    if(result!=VK_SUCCESS){if(lastError_.empty())lastError_="Texture image allocation failed";
+        vkDestroyBuffer(device_,staging,nullptr);vkFreeMemory(device_,stagingMemory,nullptr);return false;}
+
+    VkCommandPool pool=VK_NULL_HANDLE;VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    pi.queueFamilyIndex=report_.graphicsQueueFamily;result=vkCreateCommandPool(device_,&pi,nullptr,&pool);
+    VkCommandBuffer cmd=VK_NULL_HANDLE;
+    if(result==VK_SUCCESS){VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+        ai.commandPool=pool;ai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;ai.commandBufferCount=1;
+        result=vkAllocateCommandBuffers(device_,&ai,&cmd);}
+    if(result==VK_SUCCESS){VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;result=vkBeginCommandBuffer(cmd,&begin);}
+    if(result==VK_SUCCESS){
+        VkImageMemoryBarrier first{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        first.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;first.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        first.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;first.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+        first.image=textureImage_;first.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+        first.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&first);
+        VkBufferImageCopy copy{};copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={width,height,1};
+        vkCmdCopyBufferToImage(cmd,staging,textureImage_,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+        VkImageMemoryBarrier second{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        second.oldLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;second.newLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        second.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;second.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
+        second.image=textureImage_;second.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+        second.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;second.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,0,0,nullptr,0,nullptr,1,&second);
+        result=vkEndCommandBuffer(cmd);}
+    if(result==VK_SUCCESS){VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};si.commandBufferCount=1;si.pCommandBuffers=&cmd;
+        result=vkQueueSubmit(graphicsQueue_,1,&si,VK_NULL_HANDLE);if(result==VK_SUCCESS)result=vkQueueWaitIdle(graphicsQueue_);}
+    if(pool)vkDestroyCommandPool(device_,pool,nullptr);
+    vkDestroyBuffer(device_,staging,nullptr);vkFreeMemory(device_,stagingMemory,nullptr);
+    if(result!=VK_SUCCESS){lastError_="Texture upload failed: "+std::to_string(result);return false;}
+
+    VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};vi.image=textureImage_;
+    vi.viewType=VK_IMAGE_VIEW_TYPE_2D;vi.format=format;vi.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    result=vkCreateImageView(device_,&vi,nullptr,&textureImageView_);
+    if(result!=VK_SUCCESS){lastError_="Texture image view creation failed";return false;}
+    VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};si.magFilter=VK_FILTER_LINEAR;si.minFilter=VK_FILTER_LINEAR;
+    si.mipmapMode=VK_SAMPLER_MIPMAP_MODE_NEAREST;si.addressModeU=VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    si.addressModeV=VK_SAMPLER_ADDRESS_MODE_REPEAT;si.addressModeW=VK_SAMPLER_ADDRESS_MODE_REPEAT;si.maxLod=0.0F;
+    result=vkCreateSampler(device_,&si,nullptr,&textureSampler_);
+    if(result!=VK_SUCCESS){lastError_="Texture sampler creation failed";return false;}
+    VkDescriptorSetLayoutBinding binding{};binding.binding=0;binding.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    binding.descriptorCount=1;binding.stageFlags=VK_SHADER_STAGE_FRAGMENT_BIT;
+    VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    li.bindingCount=1;li.pBindings=&binding;result=vkCreateDescriptorSetLayout(device_,&li,nullptr,&textureSetLayout_);
+    if(result!=VK_SUCCESS){lastError_="Texture descriptor layout creation failed";return false;}
+    VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1};
+    VkDescriptorPoolCreateInfo dpi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};dpi.maxSets=1;dpi.poolSizeCount=1;dpi.pPoolSizes=&ps;
+    result=vkCreateDescriptorPool(device_,&dpi,nullptr,&textureDescriptorPool_);
+    if(result!=VK_SUCCESS){lastError_="Texture descriptor pool creation failed";return false;}
+    VkDescriptorSetAllocateInfo dai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+    dai.descriptorPool=textureDescriptorPool_;dai.descriptorSetCount=1;dai.pSetLayouts=&textureSetLayout_;
+    result=vkAllocateDescriptorSets(device_,&dai,&textureDescriptorSet_);
+    if(result!=VK_SUCCESS){lastError_="Texture descriptor allocation failed";return false;}
+    VkDescriptorImageInfo image{};image.sampler=textureSampler_;image.imageView=textureImageView_;
+    image.imageLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};write.dstSet=textureDescriptorSet_;
+    write.dstBinding=0;write.descriptorCount=1;write.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;write.pImageInfo=&image;
+    vkUpdateDescriptorSets(device_,1,&write,0,nullptr);
+    return true;
+}
+
+void VulkanRenderer::destroyTextureResources(){
+    if(device_==VK_NULL_HANDLE)return;
+    if(textureDescriptorPool_)vkDestroyDescriptorPool(device_,textureDescriptorPool_,nullptr);
+    if(textureSetLayout_)vkDestroyDescriptorSetLayout(device_,textureSetLayout_,nullptr);
+    if(textureSampler_)vkDestroySampler(device_,textureSampler_,nullptr);
+    if(textureImageView_)vkDestroyImageView(device_,textureImageView_,nullptr);
+    if(textureImage_)vkDestroyImage(device_,textureImage_,nullptr);
+    if(textureMemory_)vkFreeMemory(device_,textureMemory_,nullptr);
+    textureDescriptorPool_=VK_NULL_HANDLE;textureDescriptorSet_=VK_NULL_HANDLE;textureSetLayout_=VK_NULL_HANDLE;
+    textureSampler_=VK_NULL_HANDLE;textureImageView_=VK_NULL_HANDLE;textureImage_=VK_NULL_HANDLE;textureMemory_=VK_NULL_HANDLE;
+}
+
 void VulkanRenderer::destroyMeshBuffers() {
     if (device_ == VK_NULL_HANDLE) return;
     if (indexBuffer_ != VK_NULL_HANDLE) vkDestroyBuffer(device_, indexBuffer_, nullptr);
@@ -874,6 +993,7 @@ void VulkanRenderer::destroySwapchain() {
 void VulkanRenderer::shutdown() {
     if (device_ != VK_NULL_HANDLE) {
         destroySwapchain();
+        destroyTextureResources();
         destroyMeshBuffers();
         vkDestroyDevice(device_, nullptr);
         device_ = VK_NULL_HANDLE;
