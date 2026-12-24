@@ -1,0 +1,78 @@
+# Track B — Native Baseline Audit
+
+**Branch:** `track-b-fuzzy-native-runtime`  
+**Audit date:** 2026-12-24  
+**Status:** Source audit complete; CI build in progress; POCO X7 device validation not yet performed.
+
+## Existing implementation
+
+The branch's Android target is a GameActivity-based ARM64 APK. The native entry point uses GameActivity's native app glue. The renderer creates an Android Vulkan surface, selects a graphics/present queue, creates a logical device and swapchain, and clears/presents swapchain images.
+
+The current rendering output is only a clear-color frame. There is no triangle pipeline, shader module, vertex/index buffer, depth buffer, material system, mesh loader, Origins asset loader, animation, audio or gameplay.
+
+The CMake target currently compiles `android_main.cpp` and `vulkan_renderer.cpp`. The separate `EngineHost` and JNI bridge scaffolds are not linked into this app target; they are currently inactive prototype code. The app's active entry path is GameActivity/native app glue.
+
+## Defects identified and changes made
+
+### 1. Swapchain image layout tracking
+
+**Finding:** Every acquired swapchain image was transitioned from `VK_IMAGE_LAYOUT_UNDEFINED` on every frame. Once an image has been presented, its tracked previous layout is `VK_IMAGE_LAYOUT_PRESENT_SRC_KHR`; repeatedly claiming `UNDEFINED` discards the actual layout history and is not a sound steady-state transition strategy.
+
+**Change:** Added per-image layout tracking. New swapchain images begin as `UNDEFINED`; after a successful queue submission their tracked layout becomes `PRESENT_SRC_KHR`.
+
+### 2. Swapchain recreation
+
+**Finding:** `VK_ERROR_OUT_OF_DATE_KHR` and `VK_SUBOPTIMAL_KHR` previously caused frame failure without rebuilding the swapchain.
+
+**Change:** Added a swapchain recreation path for out-of-date acquisition and out-of-date/suboptimal presentation. A suboptimal acquisition is allowed to complete its frame before recreation.
+
+### 3. Vulkan feature negotiation
+
+**Finding:** Fuzzy's developer reports a Mali device-creation crash fixed by removing requests for unused sparse-binding, geometry-shader and tessellation-shader features.
+
+**Baseline status:** SiwaDroid's current device creation already requests no optional physical-device features. This is retained deliberately. Future renderer features must be queried and enabled only when actually required.
+
+### 4. Android lifecycle and event polling
+
+**Finding:** The original app state used one boolean for both resume and focus, and calculated the looper timeout before an inner event-draining loop. This made lifecycle transitions harder to reason about and could leave the loop blocking after processing a resume event.
+
+**Change:** Resume and focus are now tracked separately. The native loop polls one event per outer iteration, recalculating its blocking behavior each time. A fatal renderer frame error is logged and the renderer is stopped rather than repeatedly submitting frames against a broken state.
+
+### 5. CI branch isolation
+
+**Finding:** The native prototype workflow originally triggered only for `native-android-port-architecture`; pushes to Track B would not automatically run its checks.
+
+**Change:** Added `track-b-fuzzy-native-runtime` to push and pull-request branch filters.
+
+## Remaining baseline gaps
+
+- Device launch and Vulkan clear presentation on POCO X7/Mali-G615 remain unverified.
+- No Vulkan validation-layer run or Android GPU Inspector capture yet.
+- The frame loop does not yet use Android Frame Pacing / Swappy or a measured pacing strategy.
+- No touch/gamepad input callback is wired into engine input yet.
+- No surface-loss recovery path; surface loss currently requires lifecycle/surface recreation.
+- No explicit GPU/CPU/memory/thermal telemetry beyond basic device identity logging.
+- No triangle, depth, textured mesh or shader pipeline.
+- `EngineHost` and JNI scaffolds need either deliberate integration or removal after the active app architecture is finalized.
+
+## Changesets
+
+- `2a969ec` — declare per-image layout tracking and swapchain recreation API.
+- `676aad4` — implement layout tracking, swapchain recreation, optional-feature minimization and safer frame recording.
+- `e232393` — enable the Track B CI workflow trigger.
+- `4a0e8fe` — separate resume and focus state.
+- `4d3d047` — make event polling recalculate after every event and stop after fatal frame errors.
+
+## Validation status
+
+- [x] Source review performed.
+- [x] Swapchain layout tracking implemented.
+- [x] Out-of-date/suboptimal swapchain recreation implemented.
+- [x] Android resume/focus state separated.
+- [x] CI push trigger added for Track B.
+- [ ] CI build and APK verification passed.
+- [ ] POCO X7 app launch verified.
+- [ ] Mali Vulkan clear/present verified.
+- [ ] Triangle and textured-mesh rendering verified.
+
+A source change is not considered complete until CI and the relevant device test pass.
