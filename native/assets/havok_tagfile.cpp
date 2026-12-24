@@ -122,7 +122,7 @@ bool inspectTagfile(std::span<const std::uint8_t> bytes,
         *output = {};
         return false;
     }
-    output->sectionCount = seen;
+    output->sectionCount = seen + 1U;
     if (sdkVersionCount != 1)
         return fail(error, "Havok TAG0 file must contain exactly one SDKV section");
     if (output->typeSectionCount == 0 || output->dataSectionCount == 0 ||
