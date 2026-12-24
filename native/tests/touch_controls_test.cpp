@@ -27,8 +27,10 @@ int main() {
     controls.pointerDown(10, {0.20F, 0.80F});
     controls.pointerMove(10, {0.34F, 0.66F});
     auto frame = controls.consumeFrame();
-    ok &= expect(near(frame.character.moveX, 1.0F) &&
-                 near(frame.character.moveY, 1.0F) &&
+    ok &= expect(near(frame.character.moveX, 0.7071067F) &&
+                 near(frame.character.moveY, 0.7071067F) &&
+                 near(std::sqrt(frame.character.moveX * frame.character.moveX +
+                                frame.character.moveY * frame.character.moveY), 1.0F) &&
                  controls.hasMovementPointer(),
                  "virtual stick clamps diagonal movement to unit magnitude");
 
