@@ -145,3 +145,43 @@ The comparator is implemented in
 `tools/origins_asset_recon/forge_lod_region_compare.py`, with unit tests in
 `tools/origins_asset_recon/tests/test_forge_lod_region_compare.py`. Run it
 using the command documented in the reconnaissance tool README.
+
+## Independent mesh-family validation target
+
+The supplied Egypt Forge index contains a second complete named LOD family:
+`EGY_RUI_Block_Stone_01A`. Its four indexed resources are:
+
+| LOD | Entry index | Stored bytes |
+|---|---:|---:|
+| LOD0 | 35302 | 47,166 |
+| LOD1 | 42230 | 22,050 |
+| LOD2 | 5454 | 13,098 |
+| LOD3 | 1049 | 1,762 |
+
+These names and sizes are direct index observations. The resources have not yet
+been read or compared in this investigation. They are selected as the next
+independent mesh-family sample because they parallel the already studied
+`EGY_RUI_Block_Stone_02A` family and include all four LOD suffixes.
+
+Run the region comparator against both families in one invocation:
+
+```sh
+python tools/origins_asset_recon/forge_lod_region_compare.py \
+  "/path/to/Assassins Creed Origins/DataPC_ACE_Egypt.forge" \
+  --index-json "$HOME/siwadroid-egypt-forge-index.json" \
+  --names \
+    EGY_RUI_Block_Stone_02A_LOD0 \
+    EGY_RUI_Block_Stone_02A_LOD1 \
+    EGY_RUI_Block_Stone_02A_LOD2 \
+    EGY_RUI_Block_Stone_02A_LOD3 \
+    EGY_RUI_Block_Stone_01A_LOD0 \
+    EGY_RUI_Block_Stone_01A_LOD1 \
+    EGY_RUI_Block_Stone_01A_LOD2 \
+    EGY_RUI_Block_Stone_01A_LOD3 \
+  --post-name-bytes 256 \
+  --output "$HOME/siwadroid-two-mesh-families-region-compare.json"
+```
+
+This comparison will test whether the marker-to-name and post-name patterns
+generalize across a different named asset family. It will not by itself prove
+that either family contains decoded geometry.
