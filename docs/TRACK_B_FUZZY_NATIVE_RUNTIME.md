@@ -1,0 +1,158 @@
+# Track B — Fuzzy-Inspired Native Android Runtime
+
+**Branch:** `track-b-fuzzy-native-runtime`  
+**Base:** `native-android-port-architecture`  
+**Target:** Assassin's Creed Origins on POCO X7 5G (Dimensity 7300-Ultra, Mali-G615 MC2, 8 GB RAM, Android 16)  
+**Status:** Experimental research and implementation track. This branch must not be merged into the main/Track A line until its work is independently reviewed.
+
+## Mission
+
+Investigate the engineering approach used by the Android project known as Fuzzy, then build and validate a separate SiwaDroid implementation track informed by verified findings.
+
+The goal is not to copy Fuzzy's branding, binaries, proprietary code, assets, or undocumented assumptions. The goal is to identify the actual technical mechanisms behind its reported Android execution path and determine which ideas can lawfully and realistically be implemented for Origins.
+
+## Isolation rules
+
+- Work only on this branch for Track B.
+- Do not modify `main` or Track A branches from this workstream.
+- Do not replace or delete the existing compatibility-engine workflow.
+- Keep experiments behind separate modules, build variants, and CI jobs.
+- Do not merge experimental code into the release path until it builds, passes tests, and has a documented device result.
+- Never treat CI compilation as proof of on-device operation.
+- Do not redistribute Ubisoft game files, bypass DRM/authentication, or use leaked/proprietary source code.
+
+## Evidence discipline
+
+Every statement about Fuzzy must be classified as one of:
+
+1. **Verified** — directly established by inspectable APK contents, reproducible runtime behaviour, developer-published source, or an attributable technical statement.
+2. **Reported** — stated by the developer or a third-party investigator but not independently reproduced.
+3. **Hypothesis** — a possible explanation that still needs evidence.
+
+An ARM64 native library in an APK does not, by itself, prove that the original Windows game executable was recompiled for Android. A native launcher, a native engine, binary translation, compatibility components, and a hybrid design are distinct possibilities. Do not claim which one Fuzzy uses until binary and runtime evidence supports it.
+
+## Existing baseline inherited from the architecture branch
+
+The branch already contains an early Android/NDK/Vulkan prototype:
+
+- Gradle Android app scaffold.
+- JNI/native entry-point prototype.
+- C++ engine host scaffold.
+- Vulkan instance/device/swapchain and clear/present path.
+- Early native renderer diagnostics.
+- Origins asset-reconnaissance tools and documentation.
+
+Known limitations at branch creation:
+
+- The existing native app scaffold is not yet a complete GameActivity-based game runtime.
+- The renderer is not a complete scene renderer; no verified textured Origins mesh path exists.
+- No Origins gameplay systems have been implemented.
+- Mali-G615 on the reference phone has not yet passed a complete on-device acceptance test.
+- The existing compatibility-engine APK is a separate legacy experiment and is not part of the native execution path.
+
+The first engineering action is to audit the current source and CI state rather than assume the prototype is production-ready.
+
+## Investigation work packages
+
+### B0 — Fuzzy APK and runtime reconnaissance
+
+- Identify the exact APK/version under investigation and record its source and hash.
+- Inspect package metadata, manifest, ABI splits, native libraries, ELF headers, imported symbols, bundled assets, shader caches, and dependency licences.
+- Identify whether the package contains a game executable, a native engine, a translation layer, or a hybrid.
+- Inspect process maps/logs and runtime-loaded libraries where legally and technically possible.
+- Record graphics API calls and determine whether Vulkan is called directly by ARM64 code or reached through another layer.
+- Identify the actual game-data interface and whether data is transformed offline or loaded directly.
+- Separate developer claims from independently reproducible observations.
+- Do not publish proprietary game binaries, private keys, personal data, or copyrighted assets.
+
+**Exit:** a reproducible technical report with evidence references, confidence labels, and unresolved questions. No architecture claim is accepted solely from marketing language or APK size.
+
+### B1 — SiwaDroid native baseline audit
+
+- Build the current branch from a clean checkout.
+- Inspect Gradle, NDK, CMake, JNI/native lifecycle, Vulkan setup, and CI workflows.
+- Correct lifecycle and resource ownership defects before adding rendering features.
+- Add structured startup diagnostics and explicit failure reporting.
+- Confirm the APK contains only the intended ARM64 native components for this experimental build.
+- Add a dependency/package audit that rejects accidental compatibility-runtime dependencies from the native variant.
+
+**Exit:** clean reproducible ARM64 build and a testable native startup path. Device validation remains a separate gate.
+
+### B2 — Native platform and Mali Vulkan validation
+
+- Use Android GameActivity/native app glue as the intended game lifecycle/input integration.
+- Enumerate Vulkan physical devices, queues, formats, limits, and supported features at runtime.
+- Record the exact Mali driver and Vulkan capability report on the POCO X7.
+- Implement robust surface-loss, resize, pause/resume, memory-pressure, and swapchain-recreation handling.
+- Render a triangle, depth-tested geometry, and a textured test mesh.
+- Add frame-time, memory, and thermal telemetry.
+- Avoid Adreno-only Turnip assumptions; use the Android Mali Vulkan driver and capability-gated features.
+
+**Exit:** repeatable on-device Vulkan scene with captured diagnostics.
+
+### B3 — Asset ingestion proof
+
+- Keep offline format research and conversion separate from the Android runtime.
+- Use only user-supplied, lawfully obtained game data.
+- Validate each Origins archive/index/compression format against actual test files.
+- Produce a documented intermediate asset format for one static mesh and texture.
+- Add parser tests, malformed-input tests, and fixture hashes.
+- Load the converted test asset through a bounded native resource path.
+
+**Exit:** one independently validated Origins-derived asset rendered by the native renderer on the phone. This is an asset proof, not a playable port.
+
+### B4 — Native engine vertical slice
+
+Implement only after B2 and B3 pass:
+
+- Resource lifetime and streaming.
+- Camera and transform systems.
+- Static and skinned mesh support.
+- Animation import and playback.
+- Collision and character movement.
+- Audio and input.
+- A small test scene with a documented interaction loop.
+
+**Exit:** a playable, limited native vertical slice with explicit feature boundaries.
+
+## Initial technical decisions
+
+- Language: C++20 for engine/runtime code.
+- Android integration: Kotlin/Java for platform services; GameActivity/native app glue for game lifecycle and input.
+- Graphics: Android Vulkan with runtime capability detection.
+- CPU target: ARM64.
+- Reference GPU: Mali-G615 MC2.
+- Build: Gradle + Android NDK + CMake.
+- Asset pipeline: offline inspection/conversion first; read-only runtime loading after format validation.
+- No remote gameplay streaming.
+- No Windows compatibility runtime in the native Track B execution path.
+
+These are SiwaDroid design decisions, not claims about Fuzzy's internal implementation.
+
+## Current checklist
+
+- [x] Create isolated Track B branch.
+- [x] Preserve the existing native architecture prototype as the branch base.
+- [ ] Record exact Fuzzy APK version, provenance, and hash.
+- [ ] Complete APK/ELF dependency inventory.
+- [ ] Establish verified/reported/hypothesis evidence table.
+- [ ] Audit existing SiwaDroid native source and CI.
+- [ ] Build the baseline APK from a clean checkout.
+- [ ] Validate Vulkan startup on the POCO X7.
+- [ ] Render triangle and textured test mesh on Mali-G615.
+- [ ] Prove one Origins-derived asset path.
+- [ ] Build a small playable native vertical slice.
+
+## Reporting format
+
+Every progress report must state:
+
+- **What changed**
+- **Files and commit**
+- **Build/test command**
+- **Result**
+- **Device tested or not tested**
+- **Known failures**
+- **Next blocking item**
+
+Do not mark a task complete unless its stated test has actually passed.
