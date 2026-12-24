@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstring>
 #include <chrono>
 #include <android/log.h>
@@ -36,7 +37,7 @@ bool VulkanRenderer::initialize(ANativeWindow* window) {
         lastError_ = "Android window is null";
         return false;
     }
-    if (!createInstance() || !selectPhysicalDevice() || !createDevice() || !createSwapchain()) {
+    if (!createInstance() || !selectPhysicalDevice() || !createDevice() || !createMeshBuffers() || !createSwapchain()) {
         shutdown();
         return false;
     }
@@ -423,7 +424,18 @@ bool VulkanRenderer::createGraphicsResources() {
         {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0,
          VK_SHADER_STAGE_FRAGMENT_BIT, fragment, "main", nullptr}
     }};
+    struct MeshVertex { float position[3]; float color[3]; float uv[2]; };
+    const VkVertexInputBindingDescription binding{0, sizeof(MeshVertex), VK_VERTEX_INPUT_RATE_VERTEX};
+    const std::array<VkVertexInputAttributeDescription, 3> attributes{{
+        {0, 0, VK_FORMAT_R32G32B32_SFLOAT, static_cast<std::uint32_t>(offsetof(MeshVertex, position))},
+        {1, 0, VK_FORMAT_R32G32B32_SFLOAT, static_cast<std::uint32_t>(offsetof(MeshVertex, color))},
+        {2, 0, VK_FORMAT_R32G32_SFLOAT, static_cast<std::uint32_t>(offsetof(MeshVertex, uv))}
+    }};
     VkPipelineVertexInputStateCreateInfo vertexInput{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+    vertexInput.vertexBindingDescriptionCount = 1;
+    vertexInput.pVertexBindingDescriptions = &binding;
+    vertexInput.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(attributes.size());
+    vertexInput.pVertexAttributeDescriptions = attributes.data();
     VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
     assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 
@@ -618,7 +630,10 @@ bool VulkanRenderer::drawFrame() {
     const std::array<float, 2> push{angle, aspect};
     vkCmdPushConstants(commandBuffer_, pipelineLayout_, VK_SHADER_STAGE_VERTEX_BIT, 0,
                        static_cast<std::uint32_t>(sizeof(push)), push.data());
-    vkCmdDraw(commandBuffer_, 36, 1, 0, 0);
+    const VkDeviceSize vertexOffset = 0;
+    vkCmdBindVertexBuffers(commandBuffer_, 0, 1, &vertexBuffer_, &vertexOffset);
+    vkCmdBindIndexBuffer(commandBuffer_, indexBuffer_, 0, VK_INDEX_TYPE_UINT16);
+    vkCmdDrawIndexed(commandBuffer_, indexCount_, 1, 0, 0, 0);
     vkCmdEndRenderPass(commandBuffer_);
     result = vkEndCommandBuffer(commandBuffer_);
     if (result != VK_SUCCESS) {
@@ -761,6 +776,81 @@ void VulkanRenderer::destroyDepthResources() {
     depthMemory_ = VK_NULL_HANDLE;
 }
 
+
+std::uint32_t VulkanRenderer::findMemoryType(std::uint32_t typeBits, VkMemoryPropertyFlags properties) const {
+    VkPhysicalDeviceMemoryProperties memory{};
+    vkGetPhysicalDeviceMemoryProperties(physicalDevice_, &memory);
+    for (std::uint32_t i = 0; i < memory.memoryTypeCount; ++i) {
+        if ((typeBits & (1U << i)) != 0 &&
+            (memory.memoryTypes[i].propertyFlags & properties) == properties) return i;
+    }
+    return UINT32_MAX;
+}
+
+bool VulkanRenderer::createMeshBuffers() {
+    struct MeshVertex { float position[3]; float color[3]; float uv[2]; };
+    const std::array<MeshVertex, 24> vertices{{
+        {{-0.55F,-0.55F, 0.55F},{0.08F,0.78F,1.0F},{0,0}}, {{0.55F,-0.55F,0.55F},{0.08F,0.78F,1.0F},{1,0}},
+        {{0.55F,0.55F,0.55F},{0.08F,0.78F,1.0F},{1,1}}, {{-0.55F,0.55F,0.55F},{0.08F,0.78F,1.0F},{0,1}},
+        {{0.55F,-0.55F,-0.55F},{0.18F,0.95F,0.55F},{0,0}}, {{-0.55F,-0.55F,-0.55F},{0.18F,0.95F,0.55F},{1,0}},
+        {{-0.55F,0.55F,-0.55F},{0.18F,0.95F,0.55F},{1,1}}, {{0.55F,0.55F,-0.55F},{0.18F,0.95F,0.55F},{0,1}},
+        {{-0.55F,-0.55F,-0.55F},{0.25F,0.45F,1.0F},{0,0}}, {{-0.55F,-0.55F,0.55F},{0.25F,0.45F,1.0F},{1,0}},
+        {{-0.55F,0.55F,0.55F},{0.25F,0.45F,1.0F},{1,1}}, {{-0.55F,0.55F,-0.55F},{0.25F,0.45F,1.0F},{0,1}},
+        {{0.55F,-0.55F,0.55F},{1.0F,0.42F,0.16F},{0,0}}, {{0.55F,-0.55F,-0.55F},{1.0F,0.42F,0.16F},{1,0}},
+        {{0.55F,0.55F,-0.55F},{1.0F,0.42F,0.16F},{1,1}}, {{0.55F,0.55F,0.55F},{1.0F,0.42F,0.16F},{0,1}},
+        {{-0.55F,0.55F,0.55F},{0.85F,0.25F,0.72F},{0,0}}, {{0.55F,0.55F,0.55F},{0.85F,0.25F,0.72F},{1,0}},
+        {{0.55F,0.55F,-0.55F},{0.85F,0.25F,0.72F},{1,1}}, {{-0.55F,0.55F,-0.55F},{0.85F,0.25F,0.72F},{0,1}},
+        {{-0.55F,-0.55F,-0.55F},{0.95F,0.78F,0.22F},{0,0}}, {{0.55F,-0.55F,-0.55F},{0.95F,0.78F,0.22F},{1,0}},
+        {{0.55F,-0.55F,0.55F},{0.95F,0.78F,0.22F},{1,1}}, {{-0.55F,-0.55F,0.55F},{0.95F,0.78F,0.22F},{0,1}}
+    }};
+    const std::array<std::uint16_t, 36> indices{{
+        0,1,2,0,2,3, 4,5,6,4,6,7, 8,9,10,8,10,11,
+        12,13,14,12,14,15, 16,17,18,16,18,19, 20,21,22,20,22,23
+    }};
+    const auto createBuffer = [this](VkDeviceSize size, VkBufferUsageFlags usage,
+                                     const void* data, VkBuffer* buffer, VkDeviceMemory* memory) {
+        VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+        info.size = size;
+        info.usage = usage;
+        info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        VkResult result = vkCreateBuffer(device_, &info, nullptr, buffer);
+        if (result != VK_SUCCESS) { lastError_ = "Mesh buffer creation failed: " + std::to_string(result); return false; }
+        VkMemoryRequirements req{};
+        vkGetBufferMemoryRequirements(device_, *buffer, &req);
+        const auto type = findMemoryType(req.memoryTypeBits,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        if (type == UINT32_MAX) { lastError_ = "No host-visible coherent memory for mesh buffers"; return false; }
+        VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        alloc.allocationSize = req.size;
+        alloc.memoryTypeIndex = type;
+        result = vkAllocateMemory(device_, &alloc, nullptr, memory);
+        if (result != VK_SUCCESS) { lastError_ = "Mesh memory allocation failed: " + std::to_string(result); return false; }
+        result = vkBindBufferMemory(device_, *buffer, *memory, 0);
+        if (result != VK_SUCCESS) { lastError_ = "Mesh buffer memory binding failed: " + std::to_string(result); return false; }
+        void* mapped = nullptr;
+        result = vkMapMemory(device_, *memory, 0, size, 0, &mapped);
+        if (result != VK_SUCCESS) { lastError_ = "Mesh buffer mapping failed: " + std::to_string(result); return false; }
+        std::memcpy(mapped, data, static_cast<std::size_t>(size));
+        vkUnmapMemory(device_, *memory);
+        return true;
+    };
+    if (!createBuffer(sizeof(vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vertices.data(), &vertexBuffer_, &vertexMemory_)) return false;
+    if (!createBuffer(sizeof(indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT, indices.data(), &indexBuffer_, &indexMemory_)) return false;
+    indexCount_ = static_cast<std::uint32_t>(indices.size());
+    return true;
+}
+
+void VulkanRenderer::destroyMeshBuffers() {
+    if (device_ == VK_NULL_HANDLE) return;
+    if (indexBuffer_ != VK_NULL_HANDLE) vkDestroyBuffer(device_, indexBuffer_, nullptr);
+    if (indexMemory_ != VK_NULL_HANDLE) vkFreeMemory(device_, indexMemory_, nullptr);
+    if (vertexBuffer_ != VK_NULL_HANDLE) vkDestroyBuffer(device_, vertexBuffer_, nullptr);
+    if (vertexMemory_ != VK_NULL_HANDLE) vkFreeMemory(device_, vertexMemory_, nullptr);
+    indexBuffer_ = vertexBuffer_ = VK_NULL_HANDLE;
+    indexMemory_ = vertexMemory_ = VK_NULL_HANDLE;
+    indexCount_ = 0;
+}
+
 void VulkanRenderer::destroySwapchain() {
     if (device_ == VK_NULL_HANDLE) return;
     vkDeviceWaitIdle(device_);
@@ -784,6 +874,7 @@ void VulkanRenderer::destroySwapchain() {
 void VulkanRenderer::shutdown() {
     if (device_ != VK_NULL_HANDLE) {
         destroySwapchain();
+        destroyMeshBuffers();
         vkDestroyDevice(device_, nullptr);
         device_ = VK_NULL_HANDLE;
         graphicsQueue_ = VK_NULL_HANDLE;
