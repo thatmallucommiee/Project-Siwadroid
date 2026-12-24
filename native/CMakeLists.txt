@@ -45,6 +45,7 @@ add_library(siwadroid_native SHARED
     assets/forge/forge_jni.cpp
     gameplay/third_person_controller.cpp
     gameplay/touch_controls.cpp
+    gameplay/touch_event_adapter.cpp
     renderer/vulkan/vulkan_renderer.cpp
     ${SHADER_HEADER}
 )
