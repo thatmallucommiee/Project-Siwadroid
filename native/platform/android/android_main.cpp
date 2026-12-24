@@ -26,7 +26,7 @@ void handleCommand(android_app* app, const std::int32_t command) {
                     state->renderer.reset();
                 }
                 auto renderer = std::make_unique<siwadroid::VulkanRenderer>();
-                if (!renderer->initialize(app->window)) {
+                if (!renderer->initialize(app->window, app->activity->assetManager)) {
                     __android_log_print(ANDROID_LOG_ERROR, kTag,
                         "Vulkan initialization failed: %s",
                         renderer->lastError().c_str());
