@@ -9,7 +9,7 @@ name = "siwadroid_oodle_decoder"
 crate-type = ["staticlib"]
 
 [dependencies]
-oozextract = { version = "=0.5.8", default-features = false }
+oozextract = { git = "https://github.com/lvlvllvlvllvlvl/oozextract", rev = "f78768845bde41a7c528815e57660d5c5ceec369", default-features = false }
 
 [profile.release]
 panic = "unwind"
