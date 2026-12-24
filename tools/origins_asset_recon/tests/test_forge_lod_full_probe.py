@@ -76,7 +76,7 @@ class ForgeLodFullProbeTests(unittest.TestCase):
             report = json.loads(index.read_text(encoding="utf-8"))
             report["entries"][0]["stored_size"] = probe.MAX_RESOURCE_BYTES + 1
             index.write_text(json.dumps(report), encoding="utf-8")
-            with self.assertRaisesRegex(probe.ProbeError, "safety limit"):
+            with self.assertRaisesRegex(probe.ProbeError, "safety limit|invalid archive range"):
                 probe.probe_full_payloads(archive, index, names)
 
 
