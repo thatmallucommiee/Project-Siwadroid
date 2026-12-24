@@ -27,10 +27,6 @@ bool fail(std::string* error, const char* message) {
     if (error) *error = message;
     return false;
 }
-bool fail(std::string* error, const std::string& message) {
-    if (error) *error = message;
-    return false;
-}
 std::uint32_t beSize(const std::uint8_t* p) {
     return (static_cast<std::uint32_t>(p[0] & 0x3fU) << 24U) |
            (static_cast<std::uint32_t>(p[1]) << 16U) |
