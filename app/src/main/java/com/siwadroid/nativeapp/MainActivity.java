@@ -161,6 +161,7 @@ public final class MainActivity extends GameActivity {
             }
 
             final int nativeCount = nativeGetIndexedArchiveCount();
+            final int decodedBaseChunks = nativeProbeOriginsResource("EGY_RUI_Block_Stone_02A");
             int decodedLodChunks = 0;
             for (int lod = 0; lod <= 3; lod++) {
                 decodedLodChunks += nativeProbeOriginsResource("EGY_RUI_Block_Stone_02A_LOD" + lod);
@@ -169,7 +170,8 @@ public final class MainActivity extends GameActivity {
                 + archivesOpened + " Forge files; " + documentsVisited
                 + " documents visited" + (documentsVisited >= MAX_DOCUMENTS ? " (limit reached)" : "")
                 + ". Native index count: " + nativeCount
-                + ". Decoded target LOD chunks: " + decodedLodChunks + ".";
+                + ". Decoded base chunks: " + decodedBaseChunks
+                + "; LOD chunks: " + decodedLodChunks + ".";
             showScanResult(result);
         });
     }
