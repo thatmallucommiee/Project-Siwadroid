@@ -214,7 +214,8 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                         containerIndex, chunkIndex, tagfileError.c_str());
                 }
                 ++decodedCount;
-            }        }
+            }
+        }
         return decodedCount;
     }
 
