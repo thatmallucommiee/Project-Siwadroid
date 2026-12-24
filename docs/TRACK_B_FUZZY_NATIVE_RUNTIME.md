@@ -78,9 +78,10 @@ Known limitations:
 - Confirm the APK contains only the intended ARM64 native components for this experimental build.
 - Add a dependency/package audit that rejects accidental compatibility-runtime dependencies from the native variant.
 
-**Current result:** CI built and verified the ARM64 debug APK on GitHub Actions (baseline run #38, commit `aa14a72`). The renderer now emits a startup Vulkan capability report covering device limits, queue properties, declared device-local heap capacity, selected optional-feature availability and Android surface bounds. The capability-report changes are awaiting CI run #41. These are CI/source results, not POCO X7 runtime results.
+**Current result:** CI built and verified the ARM64 debug APK on GitHub Actions (baseline run #38, commit `aa14a72`). The renderer now emits a startup Vulkan capability report covering device limits, queue properties, declared device-local heap capacity, selected optional-feature availability and Android surface bounds. Its Vulkan instance request is aligned to the manifest's Vulkan 1.0 minimum. The combined code changes are under CI validation in run #44. These are CI/source results, not POCO X7 runtime results.
 
-**Audit report:** `docs/TRACK_B_BASELINE_AUDIT.md`
+**Audit report:** `docs/TRACK_B_BASELINE_AUDIT.md`  
+**POCO X7 test procedure:** `docs/TRACK_B_DEVICE_VALIDATION.md`
 
 ### B2 — Native platform and Mali Vulkan validation
 
@@ -143,7 +144,7 @@ These are SiwaDroid design decisions, not claims about Fuzzy's internal implemen
 - [x] Audit existing SiwaDroid native source and CI.
 - [x] Build baseline ARM64 debug APK in GitHub Actions.
 - [x] Verify APK payload contains the intended ARM64 native library and no compatibility-runtime payload.
-- [x] Add startup Vulkan device-capability and Android surface diagnostics (CI validation pending).
+- [x] Add startup Vulkan device-capability and Android surface diagnostics.\n- [x] Align Vulkan instance API request with the manifest's Vulkan 1.0 minimum.\n- [ ] Pass CI validation for the capability-report and API-version changes (run #44 in progress).
 - [ ] Independently verify Fuzzy APK provenance/signature.
 - [ ] Trace Fuzzy driver selection and Vulkan dispatch behavior at runtime.
 - [ ] Validate Vulkan startup on the POCO X7.
