@@ -27,6 +27,9 @@ This is a clean-room engine implementation, not access to Ubisoft's AnvilNext so
 - [x] Add optional SHA-256 hashing (explicit flag; not forced on large installations).
 - [x] Add standard-library unit tests and CI test step.
 - [x] Document external Origins archive-tool capabilities and reuse constraints.
+- [x] Add metadata-only automatic LOD-family discovery from the Forge index.
+- [x] Add bounded multi-family marker/name and post-name batch comparison.
+- [x] Add regression tests for automatic family discovery and batch comparison.
 - [ ] Run inventory against the user's actual legally obtained Origins folder.
 - [ ] Record exact game build/version from the local installation.
 - [ ] Review archive/index variants actually present (.forge/.data and related resources).
@@ -126,6 +129,6 @@ This is a clean-room engine implementation, not access to Ubisoft's AnvilNext so
 
 ## Current status
 
-GitHub Actions run #12 passed after the AppCompat theme fix, including ARM64 APK compilation and payload verification. The repository now includes a read-only Origins inventory CLI, unit tests and CI execution for those tests. The actual Origins installation has not yet been scanned. The native app and Vulkan clear/present path have compiled, but the app has not been verified on the POCO X7. No Origins archive parser, extracted asset, triangle, textured mesh or gameplay is complete.
+GitHub Actions run #12 passed after the AppCompat theme fix, including ARM64 APK compilation and payload verification. The repository now includes a read-only Origins inventory CLI, automatic LOD-family discovery, bounded batch LOD comparison, unit tests and CI execution for those tests. The supplied Egypt Forge index contains 2,350 name-grouped complete LOD families under the current LOD0–LOD3 discovery rule; this is an index-derived candidate count, not a verified mesh count. The actual Origins installation has not yet been scanned with the inventory CLI. The native app and Vulkan clear/present path have compiled, but the app has not been verified on the POCO X7. No Origins archive parser, extracted asset, triangle, textured mesh or gameplay is complete.
 
 The branch remains a prototype. Do not describe the project as a playable native Origins port.
