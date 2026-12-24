@@ -43,6 +43,29 @@ python tools/origins_asset_recon/origins_asset_inventory.py "$HOME/storage/share
 
 Change the folder path to the actual location of your game files. Android scoped-storage restrictions may prevent Termux from reading some protected app directories; this tool does not request root access.
 
+## Forge resource header inspection
+
+After generating a Forge v28 index JSON report, inspect one resource without extracting it:
+
+```sh
+python tools/origins_asset_recon/forge_resource_inspect.py \
+  "/path/to/Assassins Creed Origins/DataPC.forge" \
+  --index-json "$HOME/siwadroid-forge-index.json" \
+  --entry-index 6 \
+  --preview-bytes 128
+```
+
+You can select by an exact indexed name instead:
+
+```sh
+python tools/origins_asset_recon/forge_resource_inspect.py \
+  "/path/to/Assassins Creed Origins/DataPC.forge" \
+  --index-json "$HOME/siwadroid-forge-index.json" \
+  --name "Default Textured Material Template"
+```
+
+The inspector verifies the source filename and archive size against the index report, validates the selected byte range, and reads at most 4 KiB from the selected resource. Its output includes a hex/ASCII preview, exact known-prefix signature hints, and entropy calculated over the preview only. A missing signature is reported as unknown; it is not treated as evidence of a specific compression format. The tool never writes, extracts, decrypts, or decompresses resource data. It preserves `metadata_field_40` as unknown.
+
 ## Tests
 
 ```sh
