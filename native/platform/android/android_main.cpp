@@ -176,24 +176,16 @@ void handleCommand(android_app* app, const std::int32_t command) {
     switch (command) {
         case APP_CMD_INIT_WINDOW:
             if (app->window != nullptr) {
-                state->renderer = std::make_unique<siwadroid::VulkanRenderer>();
-                state->fallbackVisible = false;
-                if (!state->renderer->initialize(app->window)) {
-                    const std::string error = state->renderer->lastError();
-                    __android_log_print(ANDROID_LOG_ERROR, kTag,
-                        "Vulkan initialization failed: %s", error.c_str());
-                    state->renderer.reset();
-                    state->fallbackVisible = drawDiagnosticFallback(app->window);
-                } else {
-                    const auto& d = state->renderer->deviceReport();
-                    __android_log_print(ANDROID_LOG_INFO, kTag,
-                        "Vulkan device: %s API %u.%u.%u vendor=%04x device=%04x",
-                        d.deviceName.c_str(),
-                        VK_VERSION_MAJOR(d.apiVersion),
-                        VK_VERSION_MINOR(d.apiVersion),
-                        VK_VERSION_PATCH(d.apiVersion),
-                        d.vendorId, d.deviceId);
-                }
+                // Keep the known-visible native-window diagnostic path active
+                // until Vulkan presentation is validated on real devices.
+                // A successful Vulkan init/acquire/present is not proof that
+                // the compositor displayed the expected pixels; the previous
+                // path could therefore report success while showing black.
+                if (state->renderer) state->renderer->shutdown();
+                state->renderer.reset();
+                state->fallbackVisible = drawDiagnosticFallback(app->window);
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "Native diagnostic surface active; Vulkan scene path gated pending device validation");
             }
             break;
         case APP_CMD_TERM_WINDOW:
