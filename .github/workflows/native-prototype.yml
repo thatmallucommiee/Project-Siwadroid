@@ -99,6 +99,8 @@ jobs:
           echo "GameActivity initializeNativeCode JNI retention flag is present."
       - name: Test Origins asset reconnaissance tools
         run: python -m unittest discover -s tools/origins_asset_recon/tests -v
+      - name: Test SiwaMesh asset pipeline
+        run: python -m unittest discover -s tools/asset_pipeline/tests -v
       - name: Reject compatibility runtime dependencies in native target
         shell: bash
         run: |
