@@ -100,3 +100,12 @@ set(CMAKE_SHARED_LINKER_FLAGS
 ```
 
 Install an APK built from the commit containing this change. Do not test an older artifact. If the same exception persists, capture the crash buffer and inspect the final shared library's exported/dynamic symbols for `Java_com_google_androidgamesdk_GameActivity_initializeNativeCode`; also confirm that the installed APK contains `lib/arm64-v8a/libsiwadroid_native.so`. This fix addresses the reported JNI symbol-resolution failure only; it does not establish Vulkan or game-rendering success.
+
+
+## Visual confirmation received — 24 December 2026
+
+A user-supplied POCO X7 screenshot shows a uniform dark navy app surface. A sampled centre pixel is approximately RGB (11, 14, 24) after screenshot JPEG compression. The renderer's current `VkClearColorValue` is (0.035, 0.055, 0.09, 1.0), corresponding to approximately RGB (9, 14, 23) in 8-bit UNORM output.
+
+This close match is consistent with the native renderer clearing a swapchain image and presenting it. It is strong visual evidence that the app passed the earlier GameActivity JNI failure and displayed the current Vulkan clear-color output at least once. The apparently frozen/blank screen is the expected output of this clear-only prototype: there is no graphics pipeline, triangle, mesh, HUD or game scene yet.
+
+**Evidence boundary:** a still screenshot cannot establish 30-second stability, report the selected Mali driver/device properties, or rule out later frame-loop failure. The full device acceptance criteria above remain open until runtime logs or a longer observable test are available.
