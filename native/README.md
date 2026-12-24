@@ -10,6 +10,8 @@ This directory contains the native ARM64 engine prototype. The active Android ap
 - Logical device and swapchain creation.
 - Command buffer, semaphore and fence setup.
 - One clear-color render/present path using swapchain transfer-destination images.
+- A one-shot Android native-window diagnostic fallback if Vulkan initialization or frame presentation fails; it paints a visible Egypt-colour test card and logs the Vulkan failure.
+- A 16 ms active event-poll interval to avoid the previous zero-timeout busy loop while the FIFO-present path is active.
 - Swapchain out-of-date/suboptimal recovery path in source.
 - Per-swapchain-image render-finished semaphores to avoid reusing a present-wait semaphore solely on the graphics-submit fence.
 - ARM64-v8a shared-library packaging in the Android APK.
@@ -20,6 +22,8 @@ https://github.com/thatmallucommiee/Project-Siwadroid/actions/runs/51537848540
 
 ## Not yet verified or implemented
 
+- The new visible diagnostic fallback has compiled in CI but has not yet been confirmed on the POCO X7 5G.
+- The primary Vulkan path still presents a flat clear colour only; the fallback is a one-shot CPU-drawn diagnostic card, not a Vulkan scene or game renderer.
 - The app has not yet been confirmed running on the POCO X7 5G.
 - Vulkan device selection, swapchain creation and clear presentation have not been device-verified on Mali-G615.
 - No triangle, depth buffer, shader pipeline, material system or textured mesh yet.
