@@ -122,6 +122,20 @@ Implement only after B2 and B3 pass:
 
 **Exit:** a playable, limited native vertical slice with explicit feature boundaries.
 
+## Native asset pipeline foundation
+
+**Implemented on this branch:** SiwaMesh v1 is a bounded, versioned intermediate
+static-mesh format. The host-side OBJ converter supports position/UV/normal
+attributes, positive and negative indices, and polygon fan triangulation. The
+reader/writer rejects unsupported headers, oversized counts, malformed payload
+lengths, non-finite vertex values, and out-of-range indices. Unit tests cover
+round trips and malformed inputs.
+
+This is not a parser for Origins .forge archives. The Android Vulkan runtime does
+not yet load SiwaMesh, and no Origins-derived asset has been rendered. The next
+asset milestone is to connect a validated, user-owned source mesh to this
+intermediate format, then add a bounded native loader and GPU upload path.
+
 ## Initial technical decisions
 
 - Language: C++20 for engine/runtime code.
