@@ -231,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         report = probe_full_payloads(args.forge_file, args.index_json, args.names)
         args.output.expanduser().write_text(
-            json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8"
+            json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
     except (OSError, ProbeError) as exc:
         print(f"Full-payload LOD probe failed: {exc}", file=sys.stderr)
