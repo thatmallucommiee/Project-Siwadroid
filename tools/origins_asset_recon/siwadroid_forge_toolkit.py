@@ -317,12 +317,20 @@ def command_batch(args: argparse.Namespace) -> int:
                 if args.required_lods.strip() else None)
     discovered = discover_families(index, args.min_lods, required, args.family_prefix)
     selected = discovered[:args.max_families]
-    names = [resource["name"] for family in selected for resource in family["resources"]]
-    records = compare_resources(archive, index, names, args.post_name_bytes)
-    records_by_name = {record["name"]: record for record in records}
     reports = []
+    failed_families = []
+    # Isolate failures by family. One malformed or differently named resource
+    # must not discard valid comparisons from the rest of a large batch.
     for family in selected:
-        family_records = [records_by_name[resource["name"]] for resource in family["resources"]]
+        names = [resource["name"] for resource in family["resources"]]
+        try:
+            family_records = compare_resources(archive, index, names, args.post_name_bytes)
+        except ToolkitError as exc:
+            failed_families.append({
+                "family": family["family"], "lods": family["lods"],
+                "resources": names, "error": str(exc),
+            })
+            continue
         headers = [bytes.fromhex(record["marker_to_name_hex"]) for record in family_records]
         posts = [bytes.fromhex(record["post_name_hex"]) for record in family_records]
         reports.append({
@@ -341,14 +349,20 @@ def command_batch(args: argparse.Namespace) -> int:
             "required_lods": sorted(required) if required is not None else None,
             "family_prefix": args.family_prefix,
             "discovered_family_count": len(discovered),
-            "compared_family_count": len(reports), "max_families": args.max_families,
+            "compared_family_count": len(reports),
+            "failed_family_count": len(failed_families),
+            "max_families": args.max_families,
         },
-        "post_name_bytes_requested": args.post_name_bytes, "families": reports,
+        "post_name_bytes_requested": args.post_name_bytes,
+        "families": reports, "failed_families": failed_families,
         "interpretation_limit": "Name grouping and byte-agreement ranges are observations only. They do not prove common geometry or establish field semantics.",
     }
     write_report(args.output, output)
     print(f"Discovered complete families: {len(discovered)}")
     print(f"Compared families: {len(reports)}")
+    print(f"Families with resource errors: {len(failed_families)}")
+    for family in failed_families:
+        print(f"SKIPPED {family['family']}: {family['error']}")
     for family in reports:
         lengths = sorted({item["marker_to_name_length"] for item in family["resources"]})
         print(f"{family['family']}: {len(family['resources'])} LODs; marker-to-name lengths={lengths}")
