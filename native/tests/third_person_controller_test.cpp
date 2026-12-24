@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 using siwadroid::gameplay::Aabb;
 using siwadroid::gameplay::CharacterInput;
