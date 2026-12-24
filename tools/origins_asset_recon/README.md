@@ -1,18 +1,18 @@
 # Origins asset reconnaissance tool
 
-A conservative, read-only inventory utility for a locally owned Assassin's Creed Origins installation.
+A conservative, read-only toolset for examining a locally owned Assassin's Creed Origins installation.
 
 ## What it records
 
 - Relative file paths, byte sizes and extensions.
-- Broad file categories (archive candidate, texture, audio container, etc.).
-- A 32-byte signature hint for common public container/image/audio formats.
-- Optional SHA-256 hashes for every file.
-- Whether common Origins executable filenames are present.
+- Broad file categories and short signature hints for public container/image/audio formats.
+- Optional SHA-256 hashes for inventory entries.
+- Forge v28 index metadata for the observed single-chunk layout.
+- Bounded resource previews and read-only marker diagnostics for full-payload reports.
 
 ## What it does not do
 
-It does not parse or extract FORGE/DATA archives, decode Ubisoft/Oodle compression, decrypt or bypass DRM, modify files, infer the game version, or prove that a file's extension matches its contents. The output is reconnaissance evidence, not a format parser.
+These tools do not decrypt game data, bypass DRM, modify the installation, or silently infer unknown binary fields. The Forge v28 index reader only reads index metadata. The resource inspector reads a bounded prefix. The container probe scans bytes from a user-generated probe JSON report for exact marker sequences; it does not decompress, extract or decode geometry.
 
 ## Requirements
 
@@ -43,28 +43,38 @@ python tools/origins_asset_recon/origins_asset_inventory.py "$HOME/storage/share
 
 Change the folder path to the actual location of your game files. Android scoped-storage restrictions may prevent Termux from reading some protected app directories; this tool does not request root access.
 
-## Forge resource header inspection
+## Forge v28 index and bounded resource inspection
 
-After generating a Forge v28 index JSON report, inspect one resource without extracting it:
+Generate a metadata-only index:
+
+```sh
+python tools/origins_asset_recon/forge_v28_index.py \
+  "/path/to/Assassins Creed Origins/DataPC_ACE_Egypt.forge" \
+  --output "$HOME/siwadroid-egypt-forge-index.json"
+```
+
+Inspect one indexed resource without extracting it:
 
 ```sh
 python tools/origins_asset_recon/forge_resource_inspect.py \
-  "/path/to/Assassins Creed Origins/DataPC.forge" \
-  --index-json "$HOME/siwadroid-forge-index.json" \
-  --entry-index 6 \
-  --preview-bytes 128
+  "/path/to/Assassins Creed Origins/DataPC_ACE_Egypt.forge" \
+  --index-json "$HOME/siwadroid-egypt-forge-index.json" \
+  --entry-index 35303 --preview-bytes 128
 ```
 
-You can select by an exact indexed name instead:
+The inspector verifies the source filename and archive size against the index report, validates the selected byte range, and reads at most 4 KiB. Its signature hints are exact prefix matches; a missing signature is reported as unknown. No payload is decompressed, decrypted or modified.
+
+## Probe a full-payload report
+
+When a separate, read-only inspection step has generated a self-contained report with schema `siwadroid.origins-lod-full-payload-probe.v1`, run:
 
 ```sh
-python tools/origins_asset_recon/forge_resource_inspect.py \
-  "/path/to/Assassins Creed Origins/DataPC.forge" \
-  --index-json "$HOME/siwadroid-forge-index.json" \
-  --name "Default Textured Material Template"
+python tools/origins_asset_recon/forge_container_probe.py \
+  "$HOME/siwadroid-egypt-lod-full-probe.json" \
+  --output "$HOME/siwadroid-egypt-container-marker-report.json"
 ```
 
-The inspector verifies the source filename and archive size against the index report, validates the selected byte range, and reads at most 4 KiB from the selected resource. Its output includes a hex/ASCII preview, exact known-prefix signature hints, and entropy calculated over the preview only. A missing signature is reported as unknown; it is not treated as evidence of a specific compression format. The tool never writes, extracts, decrypts, or decompresses resource data. It preserves `metadata_field_40` as unknown.
+The probe validates payload lengths and hex, enforces input/resource size limits, computes payload hashes, and reports exact marker offsets, the two-byte little-endian diagnostic at the observed marker, and distance to the next marker. It deliberately does **not** call those distances chunks or substreams, and does not interpret the bytes after the version as a codec selector, TOC or geometry header. The observed LOD resources identify container version 2; a version-2 decoder has not been established. See `docs/ORIGINS_CONTAINER_V2_RECON.md`.
 
 ## Tests
 
@@ -72,4 +82,4 @@ The inspector verifies the source filename and archive size against the index re
 python -m unittest discover -s tools/origins_asset_recon/tests -v
 ```
 
-Keep generated inventory JSON and all commercial game files out of Git. The report can reveal local filenames and folder structure; inspect it before sharing publicly.
+Keep generated inventory/probe JSON and all commercial game files out of Git. Reports can reveal local filenames, resource names and IDs; inspect them before sharing publicly.
