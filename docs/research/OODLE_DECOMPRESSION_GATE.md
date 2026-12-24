@@ -49,3 +49,12 @@ The next decoder gate is:
 5. Only after those gates pass, add a decompression interface to the offline asset converter and then decide whether runtime decompression is needed on Android.
 
 **Release blocker:** without a lawful, validated decompression path and a demonstrated mesh/texture conversion, the project cannot yet load and render an Origins-derived scene. A successful APK build does not change this status.
+
+
+## Correction — 2026-12-25
+
+The earlier interpretation of the two-byte `8C 0A` payload prefix as an Oodle codec identifier is withdrawn. A reviewed Origins-capable 010 Editor template (`Dodylectable/Research`, `FORGE.bt`) places the codec selector in the compression-section header at byte offset `+0x0A`, where `0x08` is Kraken. The `8C 0A` bytes occur inside a payload in the samples previously inspected and are not sufficient to identify a codec. Do not classify them as Mermaid/Selkie.
+
+The template describes the section framing as: 8-byte magic; `u16` compressed version; `u8` codec; `u32` read-buffer flags/size; `u32` chunk count; `chunkCount` pairs of `u32` decoded size and `u32` compressed size; then each compressed payload followed by a 4-byte opaque trailer. Its comments attribute the v28+ codec to Oodle Kraken and the common chunk buffer to `0x40000`. This is a third-party reverse-engineering reference, not yet byte-validated against the user's exact Origins archive. The new `forge_compression_stream` parser implements bounded inspection of this candidate layout and explicitly does not decompress it.
+
+Reference: https://github.com/Dodylectable/Research/blob/master/010%20Editor/Ubisoft%20Anvil(Next)%20Engine%20(PC)/FORGE.bt
