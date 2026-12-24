@@ -91,7 +91,7 @@ jobs:
           if declared_version < requested_version:
               raise SystemExit(
                   f"Manifest Vulkan minimum 0x{declared_version:08x} is below "
-                  f"the requested instance API 1.{minor} (0x{requested_version:08x})"
+                  f"the requested instance API {major}.{minor} (0x{requested_version:08x})"
               )
           print(
               f"Vulkan contract OK: manifest minimum 0x{declared_version:08x}, "
@@ -118,6 +118,17 @@ jobs:
             native/tests/origins_v2_container_test.cpp \
             -o "${RUNNER_TEMP}/origins-v2-container-test"
           "${RUNNER_TEMP}/origins-v2-container-test"
+      - name: Test native Origins v2 raw/Oodle decode dispatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \
+            -I native/assets \
+            native/assets/origins_v2_container.cpp \
+            native/assets/origins_v2_decode.cpp \
+            native/tests/origins_v2_decode_test.cpp \
+            -o "${RUNNER_TEMP}/origins-v2-decode-test"
+          "${RUNNER_TEMP}/origins-v2-decode-test"
       - name: Test native Origins Forge v28 index reader
         shell: bash
         run: |
