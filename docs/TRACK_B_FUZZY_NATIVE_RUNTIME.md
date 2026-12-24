@@ -93,6 +93,8 @@ Known limitations:
 - Add frame-time, memory, and thermal telemetry.
 - Avoid Adreno-only Turnip assumptions; use the Android Mali Vulkan driver and capability-gated features.
 
+**Partial device evidence (24 Dec 2026):** A user-supplied POCO X7 screenshot's sampled centre colour (~RGB 11, 14, 24 after JPEG compression) closely matches the renderer's configured clear colour (RGB 9, 14, 23 in 8-bit UNORM). This is consistent with successful Vulkan clear/present at least once. It is not a full device acceptance test: driver diagnostics, 30-second stability and a rendered scene remain unverified.
+
 **Exit:** repeatable on-device Vulkan scene with captured diagnostics.
 
 ### B3 — Asset ingestion proof
