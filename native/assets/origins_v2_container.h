@@ -21,10 +21,6 @@ enum class CodecHint : std::uint8_t {
 struct ChunkRecord {
     std::uint32_t decodedSize{};
     std::uint32_t storedSize{};
-    // The observed v2 table stores each 24-bit size after one raw prefix byte.
-    // Prefix semantics are not established, so preserve them without guessing.
-    std::uint8_t decodedSizePrefixByte{};
-    std::uint8_t storedSizePrefixByte{};
     std::array<std::uint8_t, 4> checksumFieldRaw{};
     std::size_t dataOffset{};
     std::size_t dataEndOffset{};

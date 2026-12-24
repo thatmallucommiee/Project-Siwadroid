@@ -26,12 +26,6 @@ std::uint16_t readU16(const std::uint8_t* data) {
            static_cast<std::uint16_t>(static_cast<std::uint16_t>(data[1]) << 8U);
 }
 
-std::uint32_t readU24(const std::uint8_t* data) {
-    return static_cast<std::uint32_t>(data[0]) |
-           (static_cast<std::uint32_t>(data[1]) << 8U) |
-           (static_cast<std::uint32_t>(data[2]) << 16U);
-}
-
 std::uint32_t readU32(const std::uint8_t* data) {
     return static_cast<std::uint32_t>(data[0]) |
            (static_cast<std::uint32_t>(data[1]) << 8U) |
@@ -106,7 +100,8 @@ bool parseOriginsV2Resource(
             return fail(error, "unsupported Origins resource wrapper version");
         }
 
-        // The observed v2 header stores a little-endian u32 chunk count at +15.
+        // The u32 count is the interpretation that validates against the
+        // observed v2 samples. Alternate layouts are rejected, not guessed.
         container.chunkCount = readU32(bytes.data() + cursor + 15U);
         if (container.chunkCount == 0U ||
             container.chunkCount > kMaxChunksPerContainer) {
@@ -124,14 +119,9 @@ bool parseOriginsV2Resource(
         container.chunks.reserve(container.chunkCount);
         std::size_t tableCursor = container.tableOffset;
         for (std::uint32_t index = 0U; index < container.chunkCount; ++index) {
-            // Observed table row: [raw byte][u24 LE decoded]
-            //                    [raw byte][u24 LE stored].
-            // Keep the prefix bytes opaque until their meaning is established.
             ChunkRecord chunk;
-            chunk.decodedSizePrefixByte = bytes[tableCursor];
-            chunk.decodedSize = readU24(bytes.data() + tableCursor + 1U);
-            chunk.storedSizePrefixByte = bytes[tableCursor + 4U];
-            chunk.storedSize = readU24(bytes.data() + tableCursor + 5U);
+            chunk.decodedSize = readU32(bytes.data() + tableCursor);
+            chunk.storedSize = readU32(bytes.data() + tableCursor + 4U);
             tableCursor += 8U;
 
             if (chunk.decodedSize > kMaxDecodedChunkBytes ||
