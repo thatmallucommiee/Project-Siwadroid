@@ -71,7 +71,7 @@ jobs:
 
           renderer = Path("native/renderer/vulkan/vulkan_renderer.cpp").read_text()
           match = re.search(
-              r"appInfo\\.apiVersion\\s*=\\s*VK_API_VERSION_(\\d+)_(\\d+)",
+              r"appInfo\.apiVersion\s*=\s*VK_API_VERSION_(\d+)_(\d+)",
               renderer,
           )
           if match is None:
