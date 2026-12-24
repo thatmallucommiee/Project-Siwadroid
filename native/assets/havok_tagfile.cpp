@@ -398,4 +398,186 @@ bool findTagfileField(const TagfileLayout& layout,std::uint32_t typeIndex,
     return fail(error,"Havok field was not found in class or its parents");
 }
 
+namespace {
+bool inheritedFormat(const TagfileLayout& layout,std::uint32_t index,std::uint64_t* format) {
+    if(!format||index==0||index>=layout.types.size()) return false;
+    for(std::size_t depth=0;depth<layout.types.size();++depth) {
+        const auto& type=layout.types[index];
+        if(type.hasFormat) { *format=type.format; return true; }
+        if(type.parent==0||type.parent>=layout.types.size()) return false;
+        index=type.parent;
+    }
+    return false;
+}
+bool inheritedSubtype(const TagfileLayout& layout,std::uint32_t index,std::uint32_t* subtype) {
+    if(!subtype||index==0||index>=layout.types.size()) return false;
+    for(std::size_t depth=0;depth<layout.types.size();++depth) {
+        const auto& type=layout.types[index];
+        if(type.hasSubtype) { *subtype=type.subtype; return true; }
+        if(type.parent==0||type.parent>=layout.types.size()) return false;
+        index=type.parent;
+    }
+    return false;
+}
+bool boundedTypeBytes(const TagfileLayout& layout,std::span<const std::uint8_t> data,
+                      std::uint32_t typeIndex,std::size_t offset,std::size_t* size,
+                      std::string* error) {
+    std::uint32_t typeSize=0;
+    if(!inheritedTypeSize(layout.types,typeIndex,&typeSize)||!size)
+        return fail(error,"Havok value type has no serialized size");
+    if(offset>data.size()||typeSize>data.size()-offset)
+        return fail(error,"Havok value bytes exceed DATA bounds");
+    if(offset<layout.dataOffset||offset-layout.dataOffset>layout.dataSize||
+       typeSize>layout.dataSize-(offset-layout.dataOffset))
+        return fail(error,"Havok value is outside the DATA section");
+    *size=typeSize;
+    return true;
+}
+bool readReferenceIndex(const TagfileLayout& layout,std::span<const std::uint8_t> data,
+                        const TagfileValueRef& value,std::uint32_t* index,
+                        std::string* error) {
+    std::size_t size=0;
+    if(!index||!boundedTypeBytes(layout,data,value.typeIndex,value.offset,&size,error)) return false;
+    if(size<4) return fail(error,"Havok reference slot is smaller than four bytes");
+    const std::uint32_t result=le32(data.data()+value.offset);
+    if(std::any_of(data.begin()+static_cast<std::ptrdiff_t>(value.offset+4U),
+                   data.begin()+static_cast<std::ptrdiff_t>(value.offset+size),
+                   [](std::uint8_t byte){return byte!=0;}))
+        return fail(error,"Havok reference slot contains nonzero padding");
+    if(result>=layout.items.size()) return fail(error,"Havok reference item index is out of bounds");
+    *index=result;
+    return true;
+}
+} // namespace
+
+bool locateTagfileItemField(const TagfileLayout& layout,
+                            std::span<const std::uint8_t> data,
+                            std::uint32_t itemIndex,const std::string& name,
+                            TagfileValueRef* output,std::string* error) {
+    if(!output||itemIndex==0||itemIndex>=layout.items.size())
+        return fail(error,"Havok object item index is out of bounds");
+    const auto& item=layout.items[itemIndex];
+    if(item.kind!=0x10U||item.count==0)
+        return fail(error,"Havok item is not an object");
+    TagfileField field{};
+    if(!findTagfileField(layout,item.typeIndex,name,&field,error)) return false;
+    std::uint32_t objectSize=0,fieldSize=0;
+    if(!inheritedTypeSize(layout.types,item.typeIndex,&objectSize)||
+       !inheritedTypeSize(layout.types,field.typeIndex,&fieldSize))
+        return fail(error,"Havok class or member has no serialized size");
+    if(field.offset>objectSize||fieldSize>objectSize-field.offset)
+        return fail(error,"Havok member exceeds its declaring object size");
+    const std::uint64_t absolute=static_cast<std::uint64_t>(layout.dataOffset)+item.offset+field.offset;
+    if(absolute>std::numeric_limits<std::size_t>::max())
+        return fail(error,"Havok member offset exceeds address space");
+    const auto at=static_cast<std::size_t>(absolute);
+    std::size_t checked=0;
+    if(!boundedTypeBytes(layout,data,field.typeIndex,at,&checked,error)) return false;
+    output->typeIndex=field.typeIndex;
+    output->offset=at;
+    if(error) error->clear();
+    return true;
+}
+
+bool readTagfileUnsigned(const TagfileLayout& layout,
+                         std::span<const std::uint8_t> data,
+                         const TagfileValueRef& value,std::uint64_t* output,
+                         std::string* error) {
+    if(!output) return fail(error,"Havok integer output is null");
+    std::uint64_t format=0;
+    if(!inheritedFormat(layout,value.typeIndex,&format))
+        return fail(error,"Havok value has no reflected format");
+    const std::uint64_t kind=format&15U;
+    const std::uint64_t bits=format>>10U;
+    if((kind!=2U&&kind!=4U)||(bits!=8U&&bits!=16U&&bits!=32U&&bits!=64U))
+        return fail(error,"Havok value is not an 8/16/32/64-bit integer");
+    const std::size_t byteCount=static_cast<std::size_t>(bits/8U);
+    std::size_t checked=0;
+    if(!boundedTypeBytes(layout,data,value.typeIndex,value.offset,&checked,error)) return false;
+    std::uint64_t result=0;
+    for(std::size_t i=0;i<byteCount;++i)
+        result|=static_cast<std::uint64_t>(data[value.offset+i])<<(i*8U);
+    *output=result;
+    if(error) error->clear();
+    return true;
+}
+
+bool readTagfileFloat(const TagfileLayout& layout,
+                      std::span<const std::uint8_t> data,
+                      const TagfileValueRef& value,float* output,
+                      std::string* error) {
+    if(!output) return fail(error,"Havok float output is null");
+    std::uint64_t format=0;
+    if(!inheritedFormat(layout,value.typeIndex,&format))
+        return fail(error,"Havok value has no reflected format");
+    std::size_t checked=0;
+    if(!boundedTypeBytes(layout,data,value.typeIndex,value.offset,&checked,error)) return false;
+    if(format==0x174605U) {
+        if(checked<4U) return fail(error,"Havok float32 slot is truncated");
+        const std::uint32_t bits=le32(data.data()+value.offset);
+        std::memcpy(output,&bits,sizeof(bits));
+    } else if(format==0x74605U) {
+        if(checked<2U) return fail(error,"Havok half slot is truncated");
+        const std::uint32_t bits=static_cast<std::uint32_t>(
+            static_cast<std::uint16_t>(data[value.offset]) |
+            static_cast<std::uint16_t>(static_cast<std::uint16_t>(data[value.offset+1U])<<8U)) << 16U;
+        std::memcpy(output,&bits,sizeof(bits));
+    } else {
+        return fail(error,"Havok value is not a supported float32 or Havok half");
+    }
+    if(error) error->clear();
+    return true;
+}
+
+bool readTagfileArrayField(const TagfileLayout& layout,
+                           std::span<const std::uint8_t> data,
+                           std::uint32_t itemIndex,const std::string& name,
+                           TagfileArrayRef* output,std::string* error) {
+    if(!output) return fail(error,"Havok array output is null");
+    TagfileValueRef value{};
+    if(!locateTagfileItemField(layout,data,itemIndex,name,&value,error)) return false;
+    std::uint64_t format=0;
+    if(!inheritedFormat(layout,value.typeIndex,&format)||(format&15U)!=8U)
+        return fail(error,"Havok member is not an array");
+    if((format&32U)!=0) return fail(error,"Havok inline fixed arrays are not supported by this accessor");
+    std::uint32_t subtype=0,reference=0;
+    if(!inheritedSubtype(layout,value.typeIndex,&subtype)||subtype==0||subtype>=layout.types.size())
+        return fail(error,"Havok array has no valid element type");
+    if(!readReferenceIndex(layout,data,value,&reference,error)) return false;
+    if(reference==0) {
+        *output={0,subtype,0};
+        if(error) error->clear();
+        return true;
+    }
+    const auto& item=layout.items[reference];
+    if(item.kind!=0x20U||item.typeIndex!=subtype)
+        return fail(error,"Havok array reference does not point to a matching run item");
+    *output={reference,subtype,item.count};
+    if(error) error->clear();
+    return true;
+}
+
+bool locateTagfileArrayElement(const TagfileLayout& layout,
+                               const TagfileArrayRef& array,
+                               std::uint32_t elementIndex,
+                               TagfileValueRef* output,std::string* error) {
+    if(!output||array.itemIndex==0||array.itemIndex>=layout.items.size())
+        return fail(error,"Havok array item index is out of bounds");
+    const auto& item=layout.items[array.itemIndex];
+    if(item.kind!=0x20U||elementIndex>=array.count||elementIndex>=item.count||
+       item.typeIndex!=array.elementTypeIndex)
+        return fail(error,"Havok array element index or type is invalid");
+    std::uint32_t stride=0;
+    if(!inheritedTypeSize(layout.types,array.elementTypeIndex,&stride))
+        return fail(error,"Havok array element type has no serialized size");
+    const std::uint64_t absolute=static_cast<std::uint64_t>(layout.dataOffset)+item.offset+
+        static_cast<std::uint64_t>(elementIndex)*stride;
+    if(absolute>std::numeric_limits<std::size_t>::max())
+        return fail(error,"Havok array element offset exceeds address space");
+    output->typeIndex=array.elementTypeIndex;
+    output->offset=static_cast<std::size_t>(absolute);
+    if(error) error->clear();
+    return true;
+}
+
 } // namespace siwadroid::havok
