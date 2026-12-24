@@ -38,24 +38,24 @@ jobs:
         run: |
           set -euo pipefail
           test -s dist/app-debug.apk
-          mv dist/app-debug.apk dist/SiwaDroid-Native-Preview-0.1.0-arm64.apk
+          mv dist/app-debug.apk dist/SiwaDroid-Native-Preview-0.1.1-arm64.apk
           (
             cd dist
-            sha256sum SiwaDroid-Native-Preview-0.1.0-arm64.apk > SHA256SUMS.txt
+            sha256sum SiwaDroid-Native-Preview-0.1.1-arm64.apk > SHA256SUMS.txt
           )
           cat > dist/RELEASE-NOTES.txt <<'NOTES'
-          SiwaDroid Native Preview 0.1.0
+          SiwaDroid Native Preview 0.1.1
 
           STATUS: DEVELOPMENT / DIAGNOSTIC PREVIEW — NOT A PLAYABLE ASSASSIN'S CREED ORIGINS PORT.
 
-          This ARM64 Android APK contains the native GameActivity/Vulkan prototype and persistent diagnostic logging. It is published for controlled device testing only.
+          This ARM64 Android APK contains the native GameActivity/Vulkan prototype and persistent diagnostic logging. It includes the Android event-loop scheduling hotfix that allows rendering to begin after activity resume. It is published for controlled device testing only.
 
           Expected diagnostic log folder:
           Download/SiwaDroid/logs/
 
           The build does not include Ubisoft game assets, an Origins archive loader, a complete game world, character animation, campaign missions, combat, save/load, or a finished touch-control system. Do not expect Assassin's Creed Origins gameplay from this APK.
 
-          This is a debug-signed development APK, not a production-signed release. Its successful CI build verifies compilation and package contents, not on-device Vulkan rendering or compatibility with all Android devices.
+          This is a debug-signed development APK, not a production-signed release. Its successful CI build verifies compilation and package contents, not on-device Vulkan rendering or compatibility with all Android devices. Device-side display confirmation is still required.
 
           Runtime rule: the native target does not use Winlator, Wine, Box64, Proton, FEX, QEMU, or remote streaming.
           NOTES
@@ -67,16 +67,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v0.1.0-native-preview"
+          TAG="v0.1.1-native-preview"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists; refusing to overwrite it."
             exit 1
           fi
           gh release create "$TAG" \
-            dist/SiwaDroid-Native-Preview-0.1.0-arm64.apk \
+            dist/SiwaDroid-Native-Preview-0.1.1-arm64.apk \
             dist/SHA256SUMS.txt \
             dist/RELEASE-NOTES.txt \
-            --title "SiwaDroid Native Preview 0.1.0" \
+            --title "SiwaDroid Native Preview 0.1.1" \
             --notes "Development-only native Android diagnostic preview. This is not a playable Assassin's Creed Origins port. See RELEASE-NOTES.txt before installing." \
             --prerelease \
             --target "$SOURCE_SHA"
