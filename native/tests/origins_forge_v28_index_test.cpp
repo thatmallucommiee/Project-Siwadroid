@@ -109,13 +109,13 @@ int main() {
     if (!check(!readOriginsForgeV28Entry(index,readMemory,&bad,0,&entry,&error),
                "entry metadata size mismatch rejected")) return 1;
 
-    bad=bytes; put32(bad,kMetadataTable+192,12);
-    std::copy(std::string("EGY_RUI_Block_Stone_02A").begin(),
-              std::string("EGY_RUI_Block_Stone_02A").end(),
-              bad.begin()+static_cast<std::ptrdiff_t>(kMetadataTable+236));
+    bad=bytes;
+    const std::string duplicateName="EGY_RUI_Block_Stone_02A";
+    std::copy(duplicateName.begin(),duplicateName.end(),
+              bad.begin()+static_cast<std::ptrdiff_t>(kMetadataTable+192+44));
     if (!check(!findOriginsForgeV28Entry(index,readMemory,&bad,"EGY_RUI_Block_Stone_02A",&entry,&error),
                "duplicate exact resource names rejected")) return 1;
 
-    std::cout<<"Origins Forge v28 index tests passed.\\n";
+    std::cout<<"Origins Forge v28 index tests passed.\n";
     return 0;
 }
