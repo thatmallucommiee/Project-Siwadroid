@@ -12,7 +12,7 @@ constexpr float kCollisionStep = 0.04F;
 constexpr int kMaximumCollisionSteps = 128;
 
 float clampFinite(const float value, const float minimum, const float maximum) {
-    if (!std::isfinite(value)) return 0.0F;
+    if (!std::isfinite(value)) return std::clamp(0.0F, minimum, maximum);
     return std::clamp(value, minimum, maximum);
 }
 
