@@ -143,11 +143,12 @@ def load_entries(index_path: Path, archive: Path, names: list[str]) -> list[dict
         entry = matches[0]
         offset, size = entry.get("offset"), entry.get("stored_size")
         if (isinstance(offset, bool) or not isinstance(offset, int) or offset < 0 or
-            isinstance(size, bool) or not isinstance(size, int) or size <= 0 or
-            offset > actual_size or size > actual_size - offset):
+            isinstance(size, bool) or not isinstance(size, int) or size <= 0):
             raise ProbeError(f"invalid archive range for {name!r}")
         if size > MAX_RESOURCE_BYTES:
             raise ProbeError(f"{name!r} exceeds per-resource safety limit ({MAX_RESOURCE_BYTES} bytes)")
+        if offset > actual_size or size > actual_size - offset:
+            raise ProbeError(f"invalid archive range for {name!r}")
         total += size
         if total > MAX_TOTAL_BYTES:
             raise ProbeError(f"selected resources exceed aggregate safety limit ({MAX_TOTAL_BYTES} bytes)")
