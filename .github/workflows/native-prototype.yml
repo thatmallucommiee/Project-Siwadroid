@@ -89,6 +89,12 @@ jobs:
               f"native request {major}.{minor}"
           )
           PY
+      - name: Verify GameActivity JNI entry point is retained by the native linker
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq -- '-u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode' native/CMakeLists.txt
+          echo "GameActivity initializeNativeCode JNI retention flag is present."
       - name: Test Origins asset reconnaissance tools
         run: python -m unittest discover -s tools/origins_asset_recon/tests -v
       - name: Reject compatibility runtime dependencies in native target
