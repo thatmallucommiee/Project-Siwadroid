@@ -1,0 +1,82 @@
+name: SiwaDroid Native Prototype
+
+on:
+  push:
+    branches: [native-android-port-architecture]
+  pull_request:
+    branches: [native-android-port-architecture]
+  workflow_dispatch:
+
+concurrency:
+  group: siwadroid-native-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-native-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Locate Android SDK and accept licences
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find /usr/local/lib/android /opt -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager was not present on this runner."
+            find /usr/local/lib /opt -maxdepth 5 -type d -iname '*android*' -print 2>/dev/null | head -80
+            exit 1
+          fi
+          SDK_ROOT="$(cd "$(dirname "$SDKMANAGER")/../../.." && pwd)"
+          echo "Using SDK root: $SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          NDK_ROOT="$ANDROID_HOME/ndk/27.2.12479018"
+          GLSLC="$(find "$NDK_ROOT/shader-tools" -type f -name glslc -print -quit)"
+          test -n "$GLSLC"
+          echo "$(dirname "$GLSLC")" >> "$GITHUB_PATH"
+          "$GLSLC" --version
+      - name: Test Origins asset reconnaissance tools
+        run: python -m unittest discover -s tools/origins_asset_recon/tests -v
+      - name: Reject compatibility runtime dependencies in native target
+        shell: bash
+        run: |
+          if grep -RniE 'winlator|wine|box64|proton|(^|[^a-z])fex([^a-z]|$)|qemu|glibc.rootfs|ACOrigins\.exe' app native; then
+            echo "Forbidden compatibility runtime reference found in native target."
+            exit 1
+          fi
+      - name: Build ARM64 debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK payload
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -l "$APK" | tee apk-contents.txt
+          grep -q 'lib/arm64-v8a/libsiwadroid_native.so' apk-contents.txt
+          if grep -E 'lib/(armeabi-v7a|x86|x86_64)/|wine|box64|rootfs|\.exe$' apk-contents.txt; then
+            echo "Unexpected compatibility payload or ABI in APK."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SiwaDroid-Native-Prototype-arm64
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
