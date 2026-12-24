@@ -2,7 +2,7 @@ name: SiwaDroid Native Prototype
 
 on:
   push:
-    branches: [native-android-port-architecture]
+    branches: [native-android-port-architecture, native-gameplay-foundation]
   pull_request:
     branches: [native-android-port-architecture]
   workflow_dispatch:
@@ -54,6 +54,17 @@ jobs:
           test -n "$GLSLC"
           echo "$(dirname "$GLSLC")" >> "$GITHUB_PATH"
           "$GLSLC" --version
+      - name: Build and run native third-person gameplay tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \
+            -I native \
+            native/gameplay/third_person_controller.cpp \
+            native/tests/third_person_controller_test.cpp \
+            -o /tmp/siwadroid-third-person-tests
+          /tmp/siwadroid-third-person-tests
+
       - name: Build and run native Forge v28 parser tests
         shell: bash
         run: |
