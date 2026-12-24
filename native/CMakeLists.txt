@@ -86,7 +86,7 @@ target_compile_options(siwadroid_native PRIVATE
 # that object and leave GameActivity's Java native method unresolved at runtime.
 # Keep the JNI entry point reachable in the final shared library.
 set(CMAKE_SHARED_LINKER_FLAGS
-    "${CMAKE_SHARED_LINKER_FLAGS} -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode -u Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan -u Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive -u Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount -u Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource -u Java_com_siwadroid_nativeapp_MainActivity_nativeGetProbeReport"
+    "${CMAKE_SHARED_LINKER_FLAGS} -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode -u Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan -u Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive -u Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount -u Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource"
 )
 
 find_library(android-lib android REQUIRED)
