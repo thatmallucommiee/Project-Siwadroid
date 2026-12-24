@@ -33,3 +33,8 @@ The user's installation inventory lists `oo2core_4_win64.dll` (883,712 bytes). T
 No compressed block has been decoded, no checksum validated, and no mesh vertex/index format, coordinate system, texture reference or material binding has been established. The meanings of min/max fields are also unknown. The next gates are permitted ARM64 decompression, exact output-size verification, decoded fixture hashes, then clean-room geometry interpretation and on-device rendering.
 
 No game assets or payloads are stored in this repository.
+
+
+## Native parser
+
+`native/assets/origins_v2_container.h/.cpp` implements the same bounded framing parser for runtime use. It returns per-wrapper and per-chunk metadata and offsets into caller-owned bytes. Synthetic native tests cover valid two-wrapper chains, codec hints, offset boundaries and malformed/truncated inputs. It does not perform Oodle decompression.

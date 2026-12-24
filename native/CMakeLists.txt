@@ -38,6 +38,7 @@ add_custom_command(
 add_custom_target(siwadroid_shaders DEPENDS ${SHADER_HEADER})
 
 add_library(siwadroid_native SHARED
+    assets/origins_v2_container.cpp
     platform/android/android_main.cpp
     renderer/vulkan/vulkan_renderer.cpp
     renderer/vulkan/siwamesh_loader.cpp

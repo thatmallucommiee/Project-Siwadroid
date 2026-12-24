@@ -29,3 +29,8 @@ python -m unittest discover -s tools/origins_asset_recon/tests -v
 ```
 
 Keep generated inventory/probe JSON and all commercial game files out of Git. Reports may expose local filenames, resource names and IDs.
+
+
+## Native runtime framing parser
+
+`native/assets/origins_v2_container.h/.cpp` parses the observed v2 wrapper chain into bounded chunk metadata and offsets into the original input buffer. It never invokes Oodle or any other codec. GitHub Actions compiles and executes its synthetic malformed-input tests before the Android APK build.
