@@ -200,10 +200,16 @@ bool VulkanRenderer::createSwapchain() {
     if (result != VK_SUCCESS) { lastError_ = "Command buffer allocation failed"; return false; }
 
     VkSemaphoreCreateInfo semaphoreInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-    if (vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &imageAvailable_) != VK_SUCCESS ||
-        vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &renderFinished_) != VK_SUCCESS) {
-        lastError_ = "Semaphore creation failed";
+    if (vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &imageAvailable_) != VK_SUCCESS) {
+        lastError_ = "Image-available semaphore creation failed";
         return false;
+    }
+    renderFinishedByImage_.resize(swapchainImages_.size(), VK_NULL_HANDLE);
+    for (auto& semaphore : renderFinishedByImage_) {
+        if (vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &semaphore) != VK_SUCCESS) {
+            lastError_ = "Per-image render-finished semaphore creation failed";
+            return false;
+        }
     }
     VkFenceCreateInfo fenceInfo{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
     fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
@@ -220,11 +226,15 @@ bool VulkanRenderer::drawFrame() {
     std::uint32_t imageIndex = 0;
     VkResult result = vkAcquireNextImageKHR(device_, swapchain_, UINT64_MAX,
                                             imageAvailable_, VK_NULL_HANDLE, &imageIndex);
-    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
-        lastError_ = "Swapchain requires recreation";
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        lastError_ = "Swapchain out of date; recreating";
+        return recreateSwapchain();
+    }
+    const bool acquiredSuboptimal = result == VK_SUBOPTIMAL_KHR;
+    if (result != VK_SUCCESS && !acquiredSuboptimal) {
+        lastError_ = "Image acquisition failed: " + std::to_string(result);
         return false;
     }
-    if (result != VK_SUCCESS) { lastError_ = "Image acquisition failed: " + std::to_string(result); return false; }
     if (imageIndex >= swapchainImages_.size()) { lastError_ = "Invalid swapchain image index"; return false; }
 
     vkResetFences(device_, 1, &inFlight_);
@@ -269,7 +279,7 @@ bool VulkanRenderer::drawFrame() {
     submit.commandBufferCount = 1;
     submit.pCommandBuffers = &commandBuffer_;
     submit.signalSemaphoreCount = 1;
-    submit.pSignalSemaphores = &renderFinished_;
+    submit.pSignalSemaphores = &renderFinishedByImage_[imageIndex];
     if (vkQueueSubmit(graphicsQueue_, 1, &submit, inFlight_) != VK_SUCCESS) {
         lastError_ = "Graphics queue submission failed";
         return false;
@@ -277,28 +287,44 @@ bool VulkanRenderer::drawFrame() {
 
     VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
     present.waitSemaphoreCount = 1;
-    present.pWaitSemaphores = &renderFinished_;
+    present.pWaitSemaphores = &renderFinishedByImage_[imageIndex];
     present.swapchainCount = 1;
     present.pSwapchains = &swapchain_;
     present.pImageIndices = &imageIndex;
     result = vkQueuePresentKHR(graphicsQueue_, &present);
-    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || acquiredSuboptimal) {
+        lastError_ = "Swapchain changed during presentation; recreating";
+        return recreateSwapchain();
+    }
+    if (result != VK_SUCCESS) {
         lastError_ = "Queue presentation failed: " + std::to_string(result);
         return false;
     }
     return true;
 }
 
+bool VulkanRenderer::recreateSwapchain() {
+    if (device_ == VK_NULL_HANDLE || window_ == nullptr) return false;
+    if (vkDeviceWaitIdle(device_) != VK_SUCCESS) {
+        lastError_ = "Device idle wait failed during swapchain recreation";
+        return false;
+    }
+    destroySwapchain();
+    return createSwapchain();
+}
+
 void VulkanRenderer::destroySwapchain() {
     if (device_ == VK_NULL_HANDLE) return;
     vkDeviceWaitIdle(device_);
     if (inFlight_ != VK_NULL_HANDLE) vkDestroyFence(device_, inFlight_, nullptr);
-    if (renderFinished_ != VK_NULL_HANDLE) vkDestroySemaphore(device_, renderFinished_, nullptr);
+    for (const auto semaphore : renderFinishedByImage_) {
+        if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device_, semaphore, nullptr);
+    }
+    renderFinishedByImage_.clear();
     if (imageAvailable_ != VK_NULL_HANDLE) vkDestroySemaphore(device_, imageAvailable_, nullptr);
     if (commandPool_ != VK_NULL_HANDLE) vkDestroyCommandPool(device_, commandPool_, nullptr);
     if (swapchain_ != VK_NULL_HANDLE) vkDestroySwapchainKHR(device_, swapchain_, nullptr);
     inFlight_ = VK_NULL_HANDLE;
-    renderFinished_ = VK_NULL_HANDLE;
     imageAvailable_ = VK_NULL_HANDLE;
     commandPool_ = VK_NULL_HANDLE;
     commandBuffer_ = VK_NULL_HANDLE;
