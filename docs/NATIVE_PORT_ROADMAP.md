@@ -3,7 +3,7 @@
 **Target:** Assassin's Creed Origins running locally as native ARM64 Android code.
 **Reference device:** POCO X7 5G, Dimensity 7300-Ultra, Mali-G615 MC2, 8 GB RAM, Android 16.
 **Non-negotiable:** no Winlator, Wine, Box64, Proton, FEX, QEMU, Windows compatibility layer or remote gameplay streaming in the native execution path.
-**Current state:** architecture and a minimal C++/JNI lifecycle scaffold exist on this branch. No Vulkan frame, Origins asset, or gameplay feature has been demonstrated yet.
+**Current state:** the Gradle/GameActivity ARM64 app and C++ Vulkan clear/present prototype are in the branch. CI run #12 passed APK compilation and package verification after the AppCompat theme fix. On-device launch/rendering has not been verified; there is no triangle, Origins asset loading, or gameplay yet.
 
 ## 1. Product goal and definition of success
 
@@ -36,7 +36,8 @@ GameActivity is the recommended current Android native-game entry point. Vulkan 
 **Purpose:** determine whether the data needed for a meaningful native vertical slice can be accessed and interpreted. This is the first gate; do not spend months building gameplay before passing it.
 
 Tasks:
-1. Inventory the user's legally obtained Origins installation: executable metadata, game version, file list, sizes and SHA-256 hashes. Store only a manifest in the repository; never commit game files.
+0. [Implemented in repository] Provide a read-only inventory CLI that records relative paths, sizes, extensions, 32-byte signature hints and optional SHA-256 hashes. It must not modify, unpack or decrypt the installation.
+1. [Pending owner-side run] Inventory the user's legally obtained Origins installation: executable markers, file list, sizes and optionally SHA-256 hashes. Keep the manifest local; never commit game files.
 2. Identify archive/index variants actually present in that installation: .forge, .data, resource indexes, compressed payloads and dependencies.
 3. Select a tiny representative corpus: one static mesh, one material/texture, one skeleton, one animation, one audio asset, and one small world/terrain-related resource if available.
 4. Inspect the selected resources with existing community tools as external references. Record exactly which tool/version/export path was used and the resulting format.
@@ -47,7 +48,8 @@ Tasks:
 Deliverables:
 - game-install-manifest.example.json (schema/sample only, no proprietary file names beyond what is necessary)
 - formats/research/asset-support-matrix.md
-- tools/asset-inspector: read-only inventory and metadata reporting
+- tools/origins_asset_recon/origins_asset_inventory.py: read-only inventory and metadata reporting
+- docs/ORIGINS_ASSET_RECONNAISSANCE.md: external-tool research and evidence-gated parser plan
 - test fixture manifest with hashes and expected conversion outputs
 - a written feasibility report identifying unknown or unsupported data classes
 
@@ -56,6 +58,8 @@ Deliverables:
 ## 4. Phase 1 — Native Android platform and Vulkan renderer
 
 **Purpose:** prove our engine executes natively on the target phone with no compatibility runtime.
+
+**Source/CI status:** GameActivity app module, native event loop, Vulkan instance/device selection, Android surface/swapchain setup and a swapchain clear/present path are implemented in source. CI run #12 built and verified the ARM64 APK. POCO X7 device acceptance is still pending. Triangle, depth and textured-mesh rendering are not implemented.
 
 Tasks:
 1. Create the standalone Android app module using GameActivity.
@@ -189,6 +193,7 @@ Tasks:
 | N0-04 | Add Vulkan device/feature capability report | P0 | POCO X7 report attached |
 | N0-05 | Inventory game installation using hashes only | P0 | Sanitised manifest and hash report |
 | N0-06 | Build asset support matrix for representative files | P0 | Reproducible conversion fixtures |
+| N0-07 | Add read-only Origins inventory CLI and automated tests | P0 | Test suite passes in CI; local report generated from owned installation |
 | N1-01 | Implement Vulkan instance/device/surface/swapchain | P1 | Native clear scene on device |
 | N1-02 | Render triangle and textured cube/mesh | P1 | Frame capture and test |
 | N1-03 | Add AGI frame profiling and performance baseline | P1 | Trace and baseline document |
