@@ -20,15 +20,25 @@ def batch_compare(archive: Path, index_path: Path, post_name_bytes: int = 256,
     index = scanner.load_index(index_path, archive)
     discovered = scanner.discover_families(index, min_lods, required_lods, family_prefix)
     selected = discovered[:max_families]
+    all_names = [resource["name"] for family in selected for resource in family["resources"]]
+    comparison = comparator.compare_regions(archive, index_path, all_names, post_name_bytes)
+    records_by_name = {record["name"]: record for record in comparison["resources"]}
     reports = []
     for family in selected:
-        names = [resource["name"] for resource in family["resources"]]
-        comparison = comparator.compare_regions(archive, index_path, names, post_name_bytes)
+        records = [records_by_name[resource["name"]] for resource in family["resources"]]
+        headers = [bytes.fromhex(record["marker_to_name_hex"]) for record in records]
+        posts = [bytes.fromhex(record["post_name_hex"]) for record in records]
         reports.append({
             "family": family["family"], "lods": family["lods"],
-            "resources": comparison["resources"],
-            "marker_to_name_byte_agreement": comparison["marker_to_name_byte_agreement"],
-            "post_name_byte_agreement": comparison["post_name_byte_agreement"],
+            "resources": records,
+            "marker_to_name_byte_agreement": {
+                "compared_length": min(map(len, headers)),
+                "identical_ranges": comparator.equal_ranges(headers),
+            },
+            "post_name_byte_agreement": {
+                "compared_length": min(map(len, posts)),
+                "identical_ranges": comparator.equal_ranges(posts),
+            },
         })
     return {
         "schema": "siwadroid.origins-lod-batch-compare.v1", "source_file": archive.name,
