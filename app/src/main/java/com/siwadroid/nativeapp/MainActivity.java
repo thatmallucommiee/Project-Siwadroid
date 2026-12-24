@@ -3,6 +3,9 @@ package com.siwadroid.nativeapp;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.view.ViewGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -34,6 +37,7 @@ public final class MainActivity extends GameActivity {
     private static native boolean nativeAddForgeArchive(int fd, long size, String displayName);
     private static native int nativeGetIndexedArchiveCount();
     private static native int nativeProbeOriginsResource(String exactResourceName);
+    private static native String nativeGetProbeReport();
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -172,12 +176,38 @@ public final class MainActivity extends GameActivity {
                 + ". Native index count: " + nativeCount
                 + ". Decoded base chunks: " + decodedBaseChunks
                 + "; LOD chunks: " + decodedLodChunks + ".";
-            showScanResult(result);
+            showScanResult(result, nativeGetProbeReport());
         });
     }
 
-    private void showScanResult(String message) {
-        runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+    private void showScanResult(String message, String report) {
+        final String safeReport = report == null || report.isEmpty()
+            ? "No native Origins report was produced.\\n" + message
+            : report + "\\n\\n" + message;
+        runOnUiThread(() -> {
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            final TextView reportView = new TextView(this);
+            reportView.setText(safeReport);
+            reportView.setTextIsSelectable(true);
+            reportView.setTextSize(12);
+            final int padding = (int) (16 * getResources().getDisplayMetrics().density);
+            reportView.setPadding(padding, padding, padding, padding);
+            final ScrollView scroll = new ScrollView(this);
+            scroll.addView(reportView, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            new AlertDialog.Builder(this)
+                .setTitle("Origins asset report")
+                .setView(scroll)
+                .setPositiveButton("Share report", (dialog, which) -> {
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType("text/plain");
+                    share.putExtra(Intent.EXTRA_SUBJECT, "SiwaDroid Origins asset report");
+                    share.putExtra(Intent.EXTRA_TEXT, safeReport);
+                    startActivity(Intent.createChooser(share, "Share Origins report"));
+                })
+                .setNegativeButton("Close", null)
+                .show();
+        });
         android.util.Log.i("SiwaDroidNative", message);
     }
 
