@@ -196,20 +196,27 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                     containerIndex, chunkIndex, decoded.size(),
                     static_cast<unsigned long long>(hash));
 
-                siwadroid::havok::TagfileInfo tagfile{};
+                siwadroid::havok::TagfileLayout layout{};
                 std::string tagfileError;
-                if (siwadroid::havok::inspectTagfile(decoded, &tagfile, &tagfileError)) {
-                    const std::string sdk(tagfile.sdkVersion.begin(), tagfile.sdkVersion.end());
+                if (siwadroid::havok::parseTagfileLayout(decoded, &layout, &tagfileError)) {
+                    const std::string sdk(layout.info.sdkVersion.begin(), layout.info.sdkVersion.end());
+                    const auto& rootItem = layout.items[1];
+                    const auto& rootType = layout.types[rootItem.typeIndex];
                     __android_log_print(ANDROID_LOG_INFO, kTag,
-                        "Havok TAG0 decoded: SDKV=%s supported=%u sections=%u DATA=%u TYPE/TCRF=%u ITEM=%u PTCH=%u TSTR=%u TBOD=%u",
-                        sdk.c_str(), tagfile.supportedSdkVersion ? 1U : 0U,
-                        tagfile.sectionCount, tagfile.dataSectionCount,
-                        tagfile.typeSectionCount, tagfile.itemSectionCount,
-                        tagfile.patchSectionCount, tagfile.typeStringSectionCount,
-                        tagfile.typeBodySectionCount);
+                        "Havok TAG0 metadata: SDKV=%s supported=%u sections=%u types=%zu items=%zu DATA=%zu bytes root=%s fields=%zu",
+                        sdk.c_str(), layout.info.supportedSdkVersion ? 1U : 0U,
+                        layout.info.sectionCount, layout.types.size(), layout.items.size(),
+                        layout.dataSize, rootType.name.c_str(), rootType.fields.size());
+                    for (const auto& field : rootType.fields) {
+                        const auto& fieldType = layout.types[field.typeIndex];
+                        __android_log_print(ANDROID_LOG_INFO, kTag,
+                            "Havok root field: %s offset=%u type=%s format=0x%llx",
+                            field.name.c_str(), field.offset, fieldType.name.c_str(),
+                            static_cast<unsigned long long>(fieldType.format));
+                    }
                 } else {
                     __android_log_print(ANDROID_LOG_INFO, kTag,
-                        "Decoded Origins chunk is not a TAG0 structure: wrapper=%zu chunk=%zu: %s",
+                        "Decoded Origins chunk is not a supported in-file TYPE TAG0: wrapper=%zu chunk=%zu: %s",
                         containerIndex, chunkIndex, tagfileError.c_str());
                 }
                 ++decodedCount;
