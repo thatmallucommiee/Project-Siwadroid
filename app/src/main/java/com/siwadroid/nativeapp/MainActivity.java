@@ -35,9 +35,8 @@ public final class MainActivity extends GameActivity {
 
     private static native void nativeBeginForgeScan();
     private static native boolean nativeAddForgeArchive(int fd, long size, String displayName);
-    private static native int nativeGetIndexedArchiveCount();
+    private static native String nativeGetIndexedArchiveCount();
     private static native int nativeProbeOriginsResource(String exactResourceName);
-    private static native String nativeGetProbeReport();
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -102,7 +101,7 @@ public final class MainActivity extends GameActivity {
             try {
                 rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
             } catch (RuntimeException error) {
-                showScanResult("Cannot open the selected game folder: " + error.getMessage(), nativeGetProbeReport());
+                showScanResult("Cannot open the selected game folder: " + error.getMessage(), nativeGetIndexedArchiveCount());
                 return;
             }
             pending.add(new DirectoryNode(rootDocumentId, 0));
@@ -164,7 +163,6 @@ public final class MainActivity extends GameActivity {
                 }
             }
 
-            final int nativeCount = nativeGetIndexedArchiveCount();
             final int decodedBaseChunks = nativeProbeOriginsResource("EGY_RUI_Block_Stone_02A");
             int decodedLodChunks = 0;
             for (int lod = 0; lod <= 3; lod++) {
