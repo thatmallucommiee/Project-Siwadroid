@@ -2,9 +2,13 @@ name: SiwaDroid Native Prototype
 
 on:
   push:
-    branches: [native-android-port-architecture]
+    branches:
+      - native-android-port-architecture
+      - track-b-fuzzy-native-runtime
   pull_request:
-    branches: [native-android-port-architecture]
+    branches:
+      - native-android-port-architecture
+      - track-b-fuzzy-native-runtime
   workflow_dispatch:
 
 permissions:
