@@ -22,7 +22,7 @@ https://github.com/thatmallucommiee/Project-Siwadroid/actions/runs/51537848540
 
 ## Not yet verified or implemented
 
-- The new visible diagnostic fallback has compiled in CI but has not yet been confirmed on the POCO X7 5G.
+- The visible diagnostic fallback and new persistent session log path compile in CI but have not yet been confirmed on the POCO X7 5G.
 - The primary Vulkan path still presents a flat clear colour only; the fallback is a one-shot CPU-drawn diagnostic card, not a Vulkan scene or game renderer.
 - The POCO X7 has shown the native software diagnostic fallback, but the new Vulkan triangle path has not yet been validated on the device.
 - Vulkan device selection, swapchain creation and clear presentation have not been device-verified on Mali-G615.
@@ -35,7 +35,7 @@ A green CI build proves source compilation and APK packaging only. It does not p
 
 ## Next gates
 
-1. Install the CI APK on POCO X7 and capture native logs/device capability report.
+1. Install the CI APK on POCO X7, confirm `Download/SiwaDroid/logs/` contains a session `.log`, and inspect the recorded lifecycle/Vulkan milestones.
 2. Validate swapchain recreation and per-image presentation synchronization under resize, pause/resume and surface loss on the POCO X7.
 3. Add a Vulkan triangle and textured mesh sample.
 4. Continue Origins asset reconnaissance with the host-side read-only inventory tool in tools/origins_asset_recon/.

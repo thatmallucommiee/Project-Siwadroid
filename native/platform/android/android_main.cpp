@@ -3,6 +3,7 @@
 #include <game-activity/native_app_glue/android_native_app_glue.h>
 #include <android/log.h>
 #include <android/native_window.h>
+#include <jni.h>
 
 #include <algorithm>
 #include <array>
@@ -13,6 +14,43 @@
 namespace {
 constexpr char kTag[] = "SiwaDroidNative";
 constexpr int kActivePollTimeoutMs = 16; // Conservative 60 Hz event polling.
+
+void appendJavaLog(android_app* app, const std::string& message) {
+    if (app == nullptr || app->activity == nullptr ||
+        app->activity->vm == nullptr || app->activity->clazz == nullptr) return;
+
+    JavaVM* vm = app->activity->vm;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    const jint envResult = vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+    if (envResult == JNI_EDETACHED) {
+        if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+        attached = true;
+    } else if (envResult != JNI_OK) {
+        return;
+    }
+
+    jclass activityClass = env->GetObjectClass(app->activity->clazz);
+    if (activityClass != nullptr) {
+        const jmethodID appendMethod = env->GetMethodID(
+            activityClass, "appendNativeLog", "(Ljava/lang/String;)V");
+        if (appendMethod != nullptr) {
+            jstring javaMessage = env->NewStringUTF(message.c_str());
+            if (javaMessage != nullptr) {
+                env->CallVoidMethod(app->activity->clazz, appendMethod, javaMessage);
+                env->DeleteLocalRef(javaMessage);
+            }
+            if (env->ExceptionCheck()) {
+                env->ExceptionDescribe();
+                env->ExceptionClear();
+            }
+        } else if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+        }
+        env->DeleteLocalRef(activityClass);
+    }
+    if (attached) vm->DetachCurrentThread();
+}
 
 using Glyph = std::array<std::uint8_t, 7>;
 
@@ -167,6 +205,7 @@ struct AppState {
     std::unique_ptr<siwadroid::VulkanRenderer> renderer;
     bool resumed{false};
     bool fallbackVisible{false};
+    bool firstFrameLogged{false};
 };
 
 void handleCommand(android_app* app, const std::int32_t command) {
@@ -175,16 +214,22 @@ void handleCommand(android_app* app, const std::int32_t command) {
 
     switch (command) {
         case APP_CMD_INIT_WINDOW:
+            appendJavaLog(app, "APP_CMD_INIT_WINDOW: native surface is available");
             if (app->window != nullptr) {
                 if (state->renderer) state->renderer->shutdown();
                 state->renderer = std::make_unique<siwadroid::VulkanRenderer>();
                 state->fallbackVisible = false;
+                state->firstFrameLogged = false;
                 if (!state->renderer->initialize(app->window)) {
                     const std::string error = state->renderer->lastError();
                     __android_log_print(ANDROID_LOG_ERROR, kTag,
                         "Vulkan triangle renderer initialization failed: %s", error.c_str());
+                    appendJavaLog(app, "Vulkan initialization failed: " + error);
                     state->renderer.reset();
                     state->fallbackVisible = drawDiagnosticFallback(app->window);
+                    appendJavaLog(app, state->fallbackVisible
+                        ? "Software diagnostic fallback was drawn"
+                        : "Software diagnostic fallback FAILED to draw");
                 } else {
                     const auto& d = state->renderer->deviceReport();
                     __android_log_print(ANDROID_LOG_INFO, kTag,
@@ -194,10 +239,17 @@ void handleCommand(android_app* app, const std::int32_t command) {
                         VK_VERSION_MINOR(d.apiVersion),
                         VK_VERSION_PATCH(d.apiVersion),
                         d.vendorId, d.deviceId);
+                    appendJavaLog(app, "Vulkan renderer initialized: " + d.deviceName +
+                        " API " + std::to_string(VK_VERSION_MAJOR(d.apiVersion)) + "." +
+                        std::to_string(VK_VERSION_MINOR(d.apiVersion)) + "." +
+                        std::to_string(VK_VERSION_PATCH(d.apiVersion)) +
+                        " vendor=" + std::to_string(d.vendorId) +
+                        " device=" + std::to_string(d.deviceId));
                 }
             }
             break;
         case APP_CMD_TERM_WINDOW:
+            appendJavaLog(app, "APP_CMD_TERM_WINDOW: native surface is being destroyed");
             if (state->renderer) state->renderer->shutdown();
             state->renderer.reset();
             state->fallbackVisible = false;
@@ -205,6 +257,7 @@ void handleCommand(android_app* app, const std::int32_t command) {
         case APP_CMD_RESUME:
         case APP_CMD_GAINED_FOCUS:
             state->resumed = true;
+            appendJavaLog(app, "App resumed / gained focus");
             if (!state->renderer && !state->fallbackVisible) {
                 state->fallbackVisible = drawDiagnosticFallback(app->window);
             }
@@ -212,6 +265,7 @@ void handleCommand(android_app* app, const std::int32_t command) {
         case APP_CMD_PAUSE:
         case APP_CMD_LOST_FOCUS:
             state->resumed = false;
+            appendJavaLog(app, "App paused / lost focus");
             break;
         default:
             break;
@@ -221,6 +275,7 @@ void handleCommand(android_app* app, const std::int32_t command) {
 
 extern "C" void android_main(android_app* app) {
     AppState state;
+    appendJavaLog(app, "android_main entered; native event loop started");
     app->userData = &state;
     app->onAppCmd = handleCommand;
 
@@ -235,15 +290,25 @@ extern "C" void android_main(android_app* app) {
             if (app->destroyRequested) break;
         }
         if (app->destroyRequested) break;
-        if (state.resumed && state.renderer && !state.renderer->drawFrame()) {
-            const std::string error = state.renderer->lastError();
-            __android_log_print(ANDROID_LOG_ERROR, kTag,
-                                "Vulkan frame failed: %s", error.c_str());
-            state.renderer->shutdown();
-            state.renderer.reset();
-            state.fallbackVisible = drawDiagnosticFallback(app->window);
+        if (state.resumed && state.renderer) {
+            if (!state.renderer->drawFrame()) {
+                const std::string error = state.renderer->lastError();
+                __android_log_print(ANDROID_LOG_ERROR, kTag,
+                                    "Vulkan frame failed: %s", error.c_str());
+                appendJavaLog(app, "Vulkan frame failed: " + error);
+                state.renderer->shutdown();
+                state.renderer.reset();
+                state.fallbackVisible = drawDiagnosticFallback(app->window);
+                appendJavaLog(app, state.fallbackVisible
+                    ? "Software fallback drawn after Vulkan frame failure"
+                    : "Software fallback FAILED after Vulkan frame failure");
+            } else if (!state.firstFrameLogged) {
+                state.firstFrameLogged = true;
+                appendJavaLog(app, "First Vulkan frame submitted and presented successfully");
+            }
         }
     }
+    appendJavaLog(app, "Native event loop shutting down");
     if (state.renderer) state.renderer->shutdown();
     state.renderer.reset();
     app->userData = nullptr;

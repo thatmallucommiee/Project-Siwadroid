@@ -53,10 +53,11 @@ This is a clean-room engine implementation, not access to Ubisoft's AnvilNext so
 - [x] Implement swapchain clear-color command submission and presentation in source.
 - [x] Build ARM64 APK and verify native library payload in CI.
 - [x] Run compatibility-runtime dependency/package scan in CI.
-- [ ] Install and launch on the POCO X7.
+- [ ] Install and launch on the POCO X7; verify `Download/SiwaDroid/logs/` is created and inspect the first-run log.
 - [ ] Verify Mali-G615 device selection and Vulkan clear presentation on device.
 - [ ] Handle pause/resume and surface recreation reliably on device.
 - [x] Implement swapchain recreation for out-of-date/suboptimal states in source.
+- [x] Add MediaStore-backed per-session diagnostic logs under `Download/SiwaDroid/logs` and mirror native startup/Vulkan lifecycle events into the session log (source implementation; device confirmation pending).
 - [ ] Validate swapchain recreation and presentation synchronization on the POCO X7/Mali-G615.
 - [ ] Render a triangle with a shader pipeline.
 - [ ] Add depth-tested and textured-mesh rendering.

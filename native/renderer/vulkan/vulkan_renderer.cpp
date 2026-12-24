@@ -518,7 +518,7 @@ bool VulkanRenderer::drawFrame() {
     }
 
     std::array<VkClearValue, 1> clearValues{};
-    clearValues[0].color = {{0.025F, 0.045F, 0.075F, 1.0F}};
+    clearValues[0].color = {{0.045F, 0.20F, 0.32F, 1.0F}}; // Deliberately visible diagnostic blue.
     VkRenderPassBeginInfo renderBegin{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     renderBegin.renderPass = renderPass_;
     renderBegin.framebuffer = framebuffers_[imageIndex];
