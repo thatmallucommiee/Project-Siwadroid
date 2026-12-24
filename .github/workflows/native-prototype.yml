@@ -7,6 +7,10 @@ on:
     branches: [native-android-port-architecture]
   workflow_dispatch:
 
+concurrency:
+  group: siwadroid-native-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
