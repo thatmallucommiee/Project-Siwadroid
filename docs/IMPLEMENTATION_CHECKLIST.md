@@ -1,50 +1,59 @@
 # SiwaDroid native Android port checklist
 
-This checklist tracks the native-only project on branch `native-android-port-architecture`. A checked item requires repository evidence; device acceptance requires a test report from the POCO X7 5G. The old alpha.5 compatibility APK is legacy and does not satisfy any native-port gate.
+This checklist tracks the native-only project on branch `native-android-port-architecture`. A checked source/CI item is not the same as device acceptance. Device acceptance requires evidence from the POCO X7 5G. The old alpha.5 compatibility APK remains legacy and does not satisfy native-port gates.
 
 ## Product boundary
 
 - [x] Record the hard requirement: native ARM64 Android execution only.
 - [x] Explicitly exclude Winlator, Wine, Box64, Proton, FEX, QEMU, Windows compatibility layers and remote streaming.
 - [x] Separate the legacy alpha.5 compatibility experiment from the native target.
-- [x] Define native architecture and phased milestones.
-- [x] Define the execution roadmap and initial backlog.
-- [ ] Add native Android GameActivity Gradle application module.
-- [ ] Add native-only dependency/package allowlist and CI rejection scan.
+- [x] Define native architecture, roadmap and measurable milestones.
+- [x] Add native Android GameActivity Gradle application module.
+- [x] Add native-only dependency/package rejection scan to CI.
+- [x] Build and package ARM64 APK successfully in GitHub Actions run #12.
 
-## M0 — Feasibility and asset reconnaissance
+## M0 — Origins asset reconnaissance
 
-- [ ] Inventory the user's legally obtained Origins installation using metadata and SHA-256 hashes only.
-- [ ] Record game version and archive/index variants.
-- [ ] Build the Origins asset support matrix for .forge/.data and resource classes.
+- [x] Add read-only local inventory tool for file paths, sizes, extensions and signature hints.
+- [x] Add optional SHA-256 hashing (explicit flag; not forced on large installations).
+- [x] Add standard-library unit tests and CI test step.
+- [x] Document external Origins archive-tool capabilities and reuse constraints.
+- [ ] Run inventory against the user's actual legally obtained Origins folder.
+- [ ] Record exact game build/version from the local installation.
+- [ ] Review archive/index variants actually present (.forge/.data and related resources).
+- [ ] Build asset support matrix for verified representative files.
 - [ ] Verify one representative mesh extraction/conversion.
 - [ ] Verify one representative texture extraction/conversion.
 - [ ] Verify one skeleton/animation asset path.
 - [ ] Verify one audio asset path.
-- [ ] Review every external tool/library licence before reuse.
-- [ ] Store no commercial game data or extracted assets in Git.
+- [ ] Store no commercial game files or extracted assets in Git.
 
 **Gate:** useful representative assets can be reproducibly extracted/converted and there is a plausible data path for a native vertical slice. If not, reassess scope before engine expansion.
 
 ## M1 — Native Android platform and Vulkan
 
-- [ ] Integrate GameActivity and native lifecycle/input glue.
-- [ ] Replace the temporary JNI-only lifecycle scaffold with the real GameActivity event loop.
-- [ ] Create Vulkan instance and inspect physical-device capabilities.
-- [ ] Create Android surface, swapchain and frame loop.
-- [ ] Render clear, triangle, depth-tested mesh and textured mesh.
-- [ ] Handle pause/resume, surface recreation, focus loss and memory pressure.
+- [x] Integrate GameActivity and native lifecycle event loop in source.
+- [x] Create Vulkan instance and Android surface.
+- [x] Enumerate physical devices and select a graphics/present queue.
+- [x] Create logical device, swapchain and command resources.
+- [x] Implement swapchain clear-color command submission and presentation in source.
+- [x] Build ARM64 APK and verify native library payload in CI.
+- [x] Run compatibility-runtime dependency/package scan in CI.
+- [ ] Install and launch on the POCO X7.
+- [ ] Verify Mali-G615 device selection and Vulkan clear presentation on device.
+- [ ] Handle pause/resume and surface recreation reliably on device.
+- [ ] Implement swapchain recreation for out-of-date/suboptimal states.
+- [ ] Render a triangle with a shader pipeline.
+- [ ] Add depth-tested and textured-mesh rendering.
 - [ ] Add frame-time/CPU/memory instrumentation.
 - [ ] Capture an Android GPU Inspector trace from Mali-G615.
-- [ ] Build/install/run on the POCO X7.
-- [ ] Verify native APK contains no forbidden compatibility runtimes or rootfs.
 
 **Gate:** repeatable native Vulkan scene on the reference phone. CI compile alone is insufficient.
 
 ## M2 — Asset conversion and native resource pipeline
 
-- [ ] Build host-side read-only asset inspector.
-- [ ] Add test corpus manifest and hashes.
+- [ ] Build host-side read-only archive inspector/parser for one verified format/version.
+- [ ] Add test corpus manifest and hashes (metadata only in Git).
 - [ ] Document supported archive/index version(s).
 - [ ] Implement bounded, validated extraction for one proven format.
 - [ ] Convert one mesh to a documented runtime intermediate format.
@@ -108,4 +117,6 @@ This checklist tracks the native-only project on branch `native-android-port-arc
 
 ## Current status
 
-The native architecture document, roadmap and initial C++20/JNI lifecycle scaffold have been committed on the native architecture branch. The scaffold does not yet render a frame, load an Origins asset or implement gameplay. M0 and M1 are not complete. The alpha.5 APK remains a Winlator-derived legacy experiment and must not be presented as the native port.
+GitHub Actions run #12 passed after the AppCompat theme fix, including ARM64 APK compilation and payload verification. The repository now includes a read-only Origins inventory CLI, unit tests and CI execution for those tests. The actual Origins installation has not yet been scanned. The native app and Vulkan clear/present path have compiled, but the app has not been verified on the POCO X7. No Origins archive parser, extracted asset, triangle, textured mesh or gameplay is complete.
+
+The branch remains a prototype. Do not describe the project as a playable native Origins port.
