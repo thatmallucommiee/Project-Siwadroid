@@ -4,11 +4,15 @@
 #include <array>
 #include <cstring>
 #include <limits>
+#include <string_view>
+#include <utility>
 
 namespace siwadroid::havok {
 namespace {
-constexpr std::size_t kSectionHeaderBytes = 8;
+constexpr std::size_t kHeaderBytes = 8;
 constexpr std::uint32_t kMaxSections = 4096;
+constexpr std::uint32_t kMaxTypes = 1'000'000;
+constexpr std::uint32_t kMaxItems = 4'000'000;
 constexpr unsigned kMaxDepth = 8;
 
 struct SectionView {
@@ -23,82 +27,304 @@ bool fail(std::string* error, const char* message) {
     if (error) *error = message;
     return false;
 }
-
-std::uint32_t readBigEndianSize(const std::uint8_t* bytes) {
-    return (static_cast<std::uint32_t>(bytes[0] & 0x3fU) << 24U) |
-           (static_cast<std::uint32_t>(bytes[1]) << 16U) |
-           (static_cast<std::uint32_t>(bytes[2]) << 8U) |
-           static_cast<std::uint32_t>(bytes[3]);
+bool fail(std::string* error, const std::string& message) {
+    if (error) *error = message;
+    return false;
 }
-
-bool readSection(std::span<const std::uint8_t> bytes, std::size_t offset,
-                 SectionView* out, std::string* error) {
+std::uint32_t beSize(const std::uint8_t* p) {
+    return (static_cast<std::uint32_t>(p[0] & 0x3fU) << 24U) |
+           (static_cast<std::uint32_t>(p[1]) << 16U) |
+           (static_cast<std::uint32_t>(p[2]) << 8U) |
+           static_cast<std::uint32_t>(p[3]);
+}
+std::uint32_t le32(const std::uint8_t* p) {
+    return static_cast<std::uint32_t>(p[0]) |
+           (static_cast<std::uint32_t>(p[1]) << 8U) |
+           (static_cast<std::uint32_t>(p[2]) << 16U) |
+           (static_cast<std::uint32_t>(p[3]) << 24U);
+}
+bool readSection(std::span<const std::uint8_t> bytes, std::size_t base,
+                 std::size_t offset, SectionView* out, std::string* error) {
     if (!out) return fail(error, "Havok section output is null");
-    if (offset > bytes.size() || bytes.size() - offset < kSectionHeaderBytes)
+    if (offset > bytes.size() || bytes.size() - offset < kHeaderBytes)
         return fail(error, "Havok section header is truncated");
-
-    const std::uint8_t* header = bytes.data() + offset;
-    const std::uint32_t size = readBigEndianSize(header);
-    if (size < kSectionHeaderBytes)
-        return fail(error, "Havok section size is smaller than its header");
-    if (size > bytes.size() - offset)
-        return fail(error, "Havok section exceeds its parent range");
-
-    out->offset = offset;
+    const auto* h = bytes.data() + offset;
+    const std::uint32_t size = beSize(h);
+    if (size < kHeaderBytes) return fail(error, "Havok section size is smaller than its header");
+    if (size > bytes.size() - offset) return fail(error, "Havok section exceeds its parent range");
+    out->offset = base + offset;
     out->size = size;
-    out->flags = static_cast<std::uint8_t>(header[0] >> 6U);
-    std::copy_n(reinterpret_cast<const char*>(header + 4U), 4, out->signature.begin());
-    out->payload = bytes.subspan(offset + kSectionHeaderBytes, size - kSectionHeaderBytes);
+    out->flags = static_cast<std::uint8_t>(h[0] >> 6U);
+    std::copy_n(reinterpret_cast<const char*>(h + 4U), 4, out->signature.begin());
+    out->payload = bytes.subspan(offset + kHeaderBytes, size - kHeaderBytes);
     return true;
 }
-
-void countSignature(const SectionView& section, TagfileInfo* info) {
-    const auto is = [&section](const char* tag) {
-        return std::memcmp(section.signature.data(), tag, 4) == 0;
-    };
-    if (is("TYPE") || is("TCRF")) ++info->typeSectionCount;
-    if (is("DATA")) ++info->dataSectionCount;
-    if (is("ITEM")) ++info->itemSectionCount;
-    if (is("PTCH")) ++info->patchSectionCount;
-    if (is("TSTR")) ++info->typeStringSectionCount;
-    if (is("TBOD")) ++info->typeBodySectionCount;
-}
-
-bool walkSections(std::span<const std::uint8_t> bytes, unsigned depth,
-                  TagfileInfo* info, std::uint32_t* seen,
-                  unsigned* sdkVersionCount, std::string* error) {
-    if (depth > kMaxDepth) return fail(error, "Havok section nesting exceeds safety limit");
+bool parseChildren(std::span<const std::uint8_t> bytes, std::size_t base,
+                   std::vector<SectionView>* out, std::string* error) {
+    if (!out) return fail(error, "Havok child-section output is null");
+    out->clear();
     std::size_t cursor = 0;
     while (cursor < bytes.size()) {
-        SectionView section{};
-        if (!readSection(bytes, cursor, &section, error)) return false;
-        if (*seen >= kMaxSections) return fail(error, "Havok section count exceeds safety limit");
-        ++*seen;
-        ++info->sectionCount;
-        countSignature(section, info);
-
-        if (std::memcmp(section.signature.data(), "SDKV", 4) == 0) {
-            ++*sdkVersionCount;
-            if (*sdkVersionCount > 1 || section.payload.size() != info->sdkVersion.size())
-                return fail(error, "Havok SDKV section is duplicated or has an invalid size");
-            std::copy(section.payload.begin(), section.payload.end(), info->sdkVersion.begin());
-        }
-
-        // A zero flag marks a container; nonzero flags mark a leaf.
-        if (section.flags == 0) {
-            if (!walkSections(section.payload, depth + 1, info, seen,
-                              sdkVersionCount, error)) return false;
-        }
-        cursor += section.size;
+        SectionView child{};
+        if (!readSection(bytes, base, cursor, &child, error)) return false;
+        if (out->size() >= kMaxSections) return fail(error, "Havok section count exceeds safety limit");
+        out->push_back(child);
+        cursor += child.size;
     }
-    if (cursor != bytes.size()) return fail(error, "Havok child sections do not consume their parent exactly");
+    return cursor == bytes.size() || fail(error, "Havok child sections do not consume their parent exactly");
+}
+bool collectSections(const SectionView& parent, unsigned depth, TagfileInfo* info,
+                     std::uint32_t* count, unsigned* sdkCount, std::string* error) {
+    if (depth > kMaxDepth) return fail(error, "Havok section nesting exceeds safety limit");
+    std::vector<SectionView> children;
+    if (!parseChildren(parent.payload, parent.offset + kHeaderBytes, &children, error)) return false;
+    for (const auto& s : children) {
+        if (*count >= kMaxSections) return fail(error, "Havok section count exceeds safety limit");
+        ++*count;
+        if (s.signature == std::array<char,4>{'T','Y','P','E'} ||
+            s.signature == std::array<char,4>{'T','C','R','F'}) ++info->typeSectionCount;
+        if (s.signature == std::array<char,4>{'D','A','T','A'}) ++info->dataSectionCount;
+        if (s.signature == std::array<char,4>{'I','T','E','M'}) ++info->itemSectionCount;
+        if (s.signature == std::array<char,4>{'P','T','C','H'}) ++info->patchSectionCount;
+        if (s.signature == std::array<char,4>{'T','S','T','R'} ||
+            s.signature == std::array<char,4>{'T','S','T','1'}) ++info->typeStringSectionCount;
+        if (s.signature == std::array<char,4>{'T','B','O','D'} ||
+            s.signature == std::array<char,4>{'T','B','D','Y'}) ++info->typeBodySectionCount;
+        if (s.signature == std::array<char,4>{'S','D','K','V'}) {
+            ++*sdkCount;
+            if (*sdkCount != 1 || s.payload.size() != info->sdkVersion.size())
+                return fail(error, "Havok SDKV section is duplicated or has an invalid size");
+            std::copy(s.payload.begin(), s.payload.end(), info->sdkVersion.begin());
+        }
+        if (s.flags == 0 && !collectSections(s, depth + 1, info, count, sdkCount, error))
+            return false;
+    }
     return true;
 }
+bool supportedSdk(const std::array<char,8>& v) {
+    return v == std::array<char,8>{'2','0','1','5','0','1','0','0'} ||
+           v == std::array<char,8>{'2','0','1','6','0','2','0','0'} ||
+           v == std::array<char,8>{'2','0','1','8','0','1','0','0'};
+}
 
-bool supportedSdk(const std::array<char, 8>& version) {
-    return version == std::array<char, 8>{'2','0','1','5','0','1','0','0'} ||
-           version == std::array<char, 8>{'2','0','1','6','0','2','0','0'} ||
-           version == std::array<char, 8>{'2','0','1','8','0','1','0','0'};
+struct Cursor {
+    std::span<const std::uint8_t> bytes;
+    std::size_t pos{};
+    bool take(std::size_t n, const std::uint8_t** out) {
+        if (!out || pos > bytes.size() || n > bytes.size() - pos) return false;
+        *out = bytes.data() + pos;
+        pos += n;
+        return true;
+    }
+    bool packed(std::uint64_t* out) {
+        const std::uint8_t* p = nullptr;
+        if (!take(1, &p) || !out) return false;
+        const std::uint8_t first = *p;
+        unsigned remain = 0;
+        std::uint8_t mask = 0;
+        if (first <= 0x7fU) { remain=0; mask=0x7fU; }
+        else if (first <= 0xbfU) { remain=1; mask=0x3fU; }
+        else if (first <= 0xdfU) { remain=2; mask=0x1fU; }
+        else if (first <= 0xe7U) { remain=3; mask=7U; }
+        else if (first <= 0xefU) { remain=4; mask=7U; }
+        else if (first <= 0xf7U) { remain=7; mask=7U; }
+        else if (first == 0xf8U) { remain=5; mask=0; }
+        else if (first == 0xf9U) { remain=8; mask=0; }
+        else return false;
+        if (remain > 8 || pos > bytes.size() || remain > bytes.size() - pos) return false;
+        std::uint64_t value = first & mask;
+        for (unsigned i=0;i<remain;++i) value=(value<<8U)|bytes[pos++];
+        *out=value;
+        return true;
+    }
+    bool index(std::uint32_t* out) {
+        std::uint64_t value=0;
+        if(!packed(&value)||value>UINT32_MAX||!out) return false;
+        *out=static_cast<std::uint32_t>(value);
+        return true;
+    }
+    bool zerosToEnd() {
+        for(;pos<bytes.size();++pos) if(bytes[pos]!=0) return false;
+        return true;
+    }
+};
+bool required(const std::vector<SectionView>& sections, std::string_view first,
+              std::string_view alternative, SectionView* out, std::string* error) {
+    if (!out) return fail(error,"Havok required-section output is null");
+    bool found=false;
+    for(const auto& s:sections) {
+        const std::string_view sig(s.signature.data(),4);
+        if(sig!=first && sig!=alternative) continue;
+        if(found) return fail(error,"Havok required section is duplicated");
+        *out=s; found=true;
+    }
+    return found || fail(error,"Havok required section is missing");
+}
+bool stringTable(const SectionView& section,std::vector<std::string>* out,std::string* error) {
+    if(!out) return fail(error,"Havok string-table output is null");
+    out->clear();
+    if(section.payload.empty()||section.payload.back()!=0)
+        return fail(error,"Havok string table is not NUL terminated");
+    std::size_t start=0;
+    for(std::size_t i=0;i+1<section.payload.size();++i) {
+        if(section.payload[i]==0) {
+            out->emplace_back(reinterpret_cast<const char*>(section.payload.data()+start),i-start);
+            start=i+1;
+        }
+    }
+    if(start<section.payload.size()-1)
+        out->emplace_back(reinterpret_cast<const char*>(section.payload.data()+start),
+                          section.payload.size()-1-start);
+    return true;
+}
+bool stringAt(const std::vector<std::string>& table,std::uint32_t index,
+              std::string* out,std::string* error) {
+    if(!out||index>=table.size()) return fail(error,"Havok string index is out of bounds");
+    *out=table[index];
+    return true;
+}
+bool parseTypeTable(const SectionView& typeSection,std::vector<TagfileType>* out,
+                    std::string* error) {
+    if(!out||typeSection.flags!=0) return fail(error,"Havok TYPE section must be a container");
+    std::vector<SectionView> children;
+    if(!parseChildren(typeSection.payload,typeSection.offset+kHeaderBytes,&children,error)) return false;
+    for(const auto& s:children) {
+        const std::string_view sig(s.signature.data(),4);
+        const bool known=sig=="TPTR"||sig=="TSTR"||sig=="TST1"||sig=="TNAM"||
+            sig=="TNA1"||sig=="FSTR"||sig=="FST1"||sig=="TBOD"||sig=="TBDY"||
+            sig=="THSH"||sig=="TPAD";
+        if(!known) return fail(error,"Unknown Havok TYPE child section");
+        if((sig=="TPTR"||sig=="TPAD")&&
+           std::any_of(s.payload.begin(),s.payload.end(),[](auto b){return b!=0;}))
+            return fail(error,"Nonzero Havok TYPE padding or pointer table");
+    }
+    SectionView tstrings{}, fstrings{}, names{}, bodies{};
+    if(!required(children,"TSTR","TST1",&tstrings,error)||
+       !required(children,"FSTR","FST1",&fstrings,error)||
+       !required(children,"TNAM","TNA1",&names,error)||
+       !required(children,"TBOD","TBDY",&bodies,error)) return false;
+    std::vector<std::string> typeNames,fieldNames;
+    if(!stringTable(tstrings,&typeNames,error)||!stringTable(fstrings,&fieldNames,error)) return false;
+
+    Cursor namesCursor{names.payload};
+    std::uint32_t typeCount=0;
+    if(!namesCursor.index(&typeCount)||typeCount<2||typeCount>kMaxTypes)
+        return fail(error,"Havok type count is outside safety bounds");
+    out->assign(typeCount,TagfileType{});
+    for(std::uint32_t i=1;i<typeCount;++i) {
+        std::uint32_t nameIndex=0,paramCount=0;
+        if(!namesCursor.index(&nameIndex)||!stringAt(typeNames,nameIndex,&(*out)[i].name,error)||
+           !namesCursor.index(&paramCount)||paramCount>typeCount)
+            return fail(error,"Malformed Havok type name/parameter list");
+        for(std::uint32_t p=0;p<paramCount;++p) {
+            std::uint32_t paramName=0; std::uint64_t paramValue=0; std::string ignored;
+            if(!namesCursor.index(&paramName)||!stringAt(typeNames,paramName,&ignored,error)||
+               !namesCursor.packed(&paramValue))
+                return fail(error,"Malformed Havok type template parameters");
+        }
+    }
+    if(!namesCursor.zerosToEnd()) return fail(error,"Nonzero padding after Havok type names");
+
+    Cursor bodyCursor{bodies.payload};
+    std::vector<bool> seen(typeCount,false);
+    while(bodyCursor.pos<bodyCursor.bytes.size()) {
+        std::uint32_t index=0;
+        if(!bodyCursor.index(&index)) return fail(error,"Malformed Havok type-body index");
+        if(index==0) continue;
+        if(index>=typeCount||seen[index]) return fail(error,"Havok type-body index is duplicate or out of range");
+        seen[index]=true;
+        auto& t=(*out)[index];
+        std::uint64_t flags=0;
+        if(!bodyCursor.index(&t.parent)||!bodyCursor.packed(&flags)||flags>127)
+            return fail(error,"Malformed Havok type-body header or flags");
+        t.flags=flags;
+        if(flags&1U) { if(!bodyCursor.packed(&t.format)) return fail(error,"Truncated Havok type format"); t.hasFormat=true; }
+        if(flags&2U) { if(!bodyCursor.index(&t.subtype)) return fail(error,"Truncated Havok subtype"); t.hasSubtype=true; }
+        if(flags&4U) { std::uint64_t version=0; if(!bodyCursor.packed(&version)) return fail(error,"Truncated Havok type version"); }
+        if(flags&8U) {
+            if(!bodyCursor.index(&t.size)) return fail(error,"Truncated Havok type size");
+            std::uint64_t alignment=0;
+            if(!bodyCursor.packed(&alignment)||alignment>0xffffU) return fail(error,"Invalid Havok type alignment");
+            t.alignment=static_cast<std::uint32_t>(alignment&0x0fffU);
+            t.hasSize=true;
+        }
+        if(flags&16U) { std::uint64_t typeFlags=0; if(!bodyCursor.packed(&typeFlags)||typeFlags>UINT32_MAX) return fail(error,"Invalid Havok type flags"); }
+        if(flags&32U) {
+            std::uint64_t counts=0;
+            if(!bodyCursor.packed(&counts)) return fail(error,"Truncated Havok member count");
+            const std::uint64_t members=counts&0xffffU;
+            if(members>bodyCursor.bytes.size()/4U) return fail(error,"Havok member count exceeds bounds");
+            t.fields.reserve(static_cast<std::size_t>(members));
+            for(std::uint64_t m=0;m<members;++m) {
+                std::uint32_t nameIndex=0,offset=0,fieldType=0;
+                std::uint64_t fieldFlags=0;
+                TagfileField field;
+                if(!bodyCursor.index(&nameIndex)||!stringAt(fieldNames,nameIndex,&field.name,error)||
+                   !bodyCursor.packed(&fieldFlags)||!bodyCursor.index(&offset)||!bodyCursor.index(&fieldType))
+                    return fail(error,"Malformed Havok field declaration");
+                if((fieldFlags&0x20U)==0||(fieldFlags&~0x27ULL)!=0)
+                    return fail(error,"Unknown Havok field declaration flags");
+                field.flags=fieldFlags; field.offset=offset; field.typeIndex=fieldType;
+                t.fields.push_back(std::move(field));
+            }
+        }
+        if(flags&64U) {
+            std::uint32_t interfaces=0;
+            if(!bodyCursor.index(&interfaces)||interfaces>typeCount)
+                return fail(error,"Invalid Havok interface count");
+            for(std::uint32_t n=0;n<interfaces;++n) {
+                std::uint32_t typeIndex=0; std::uint64_t interfaceFlags=0;
+                if(!bodyCursor.index(&typeIndex)||!bodyCursor.packed(&interfaceFlags))
+                    return fail(error,"Malformed Havok interface declaration");
+            }
+        }
+    }
+    for(std::uint32_t i=1;i<typeCount;++i) {
+        const auto& t=(*out)[i];
+        if(t.parent>=typeCount||t.subtype>=typeCount&&t.hasSubtype)
+            return fail(error,"Havok type parent or subtype index is out of bounds");
+        for(const auto& field:t.fields)
+            if(field.typeIndex==0||field.typeIndex>=typeCount)
+                return fail(error,"Havok field type index is out of bounds");
+    }
+    return true;
+}
+bool parseItems(const SectionView& indexSection,const SectionView& dataSection,
+                const std::vector<TagfileType>& types,std::vector<TagfileItem>* out,
+                std::string* error) {
+    if(!out||indexSection.flags!=0) return fail(error,"Havok INDX section must be a container");
+    std::vector<SectionView> children;
+    if(!parseChildren(indexSection.payload,indexSection.offset+kHeaderBytes,&children,error)) return false;
+    SectionView itemSection{};
+    if(!required(children,"ITEM","",&itemSection,error)) return false;
+    if(itemSection.payload.empty()||itemSection.payload.size()%12U!=0)
+        return fail(error,"Havok ITEM table has a partial record");
+    const std::size_t count=itemSection.payload.size()/12U;
+    if(count<2||count>kMaxItems) return fail(error,"Havok ITEM count is outside safety bounds");
+    out->clear(); out->reserve(count);
+    for(std::size_t i=0;i<count;++i) {
+        const auto* p=itemSection.payload.data()+i*12U;
+        const std::uint32_t typeIndex=static_cast<std::uint32_t>(p[0])|
+            (static_cast<std::uint32_t>(p[1])<<8U)|(static_cast<std::uint32_t>(p[2])<<16U);
+        const std::uint8_t kind=p[3];
+        const std::uint32_t offset=le32(p+4U), elements=le32(p+8U);
+        if(typeIndex>=types.size()) return fail(error,"Havok ITEM type index is out of bounds");
+        if(i==0) {
+            if(typeIndex!=0||kind!=0||offset!=0||elements!=0)
+                return fail(error,"Havok null ITEM record is malformed");
+        } else if(typeIndex==0||(kind!=0x10U&&kind!=0x20U)) {
+            return fail(error,"Havok ITEM kind/type is unsupported");
+        }
+        if(i>0) {
+            const auto& t=types[typeIndex];
+            if(!t.hasSize) return fail(error,"Havok ITEM type has no serialized size");
+            const std::uint64_t extent=static_cast<std::uint64_t>(t.size)*elements;
+            if(offset>dataSection.payload.size()||extent>dataSection.payload.size()-offset)
+                return fail(error,"Havok ITEM range exceeds DATA");
+        }
+        out->push_back({typeIndex,kind,offset,elements});
+    }
+    return true;
 }
 } // namespace
 
@@ -106,32 +332,62 @@ bool inspectTagfile(std::span<const std::uint8_t> bytes,
                     TagfileInfo* output, std::string* error) {
     if (!output) return fail(error, "Havok tagfile output is null");
     *output = {};
-    if (bytes.size() < kSectionHeaderBytes)
-        return fail(error, "Havok tagfile is too small");
-
     SectionView root{};
-    if (!readSection(bytes, 0, &root, error)) return false;
-    if (root.size != bytes.size())
-        return fail(error, "Havok tagfile must contain exactly one root section");
-    if (std::memcmp(root.signature.data(), "TAG0", 4) != 0 || root.flags != 0)
-        return fail(error, "Havok root must be a TAG0 container");
-
-    std::uint32_t seen = 0;
-    unsigned sdkVersionCount = 0;
-    if (!walkSections(root.payload, 1, output, &seen, &sdkVersionCount, error)) {
-        *output = {};
-        return false;
-    }
-    output->sectionCount = seen + 1U;
-    if (sdkVersionCount != 1)
-        return fail(error, "Havok TAG0 file must contain exactly one SDKV section");
-    if (output->typeSectionCount == 0 || output->dataSectionCount == 0 ||
+    if (!readSection(bytes, 0, 0, &root, error)) return false;
+    if (root.size != bytes.size() || root.signature != std::array<char,4>{'T','A','G','0'} ||
+        root.flags != 0) return fail(error, "Havok root must be one complete TAG0 container");
+    std::uint32_t seen = 1;
+    unsigned sdkCount = 0;
+    if (!collectSections(root, 0, output, &seen, &sdkCount, error)) { *output={}; return false; }
+    output->sectionCount = seen;
+    if (sdkCount != 1 || output->typeSectionCount == 0 || output->dataSectionCount == 0 ||
         output->itemSectionCount == 0)
-        return fail(error, "Havok TAG0 file is missing TYPE/TCRF, DATA, or INDX/ITEM sections");
-
+        return fail(error, "Havok TAG0 file is missing SDKV, TYPE/TCRF, DATA, or INDX/ITEM sections");
     output->supportedSdkVersion = supportedSdk(output->sdkVersion);
     if (error) error->clear();
     return true;
+}
+
+bool parseTagfileLayout(std::span<const std::uint8_t> bytes,
+                        TagfileLayout* output, std::string* error) {
+    if(!output) return fail(error,"Havok tagfile layout output is null");
+    *output={};
+    if(!inspectTagfile(bytes,&output->info,error)) return false;
+    SectionView root{};
+    if(!readSection(bytes,0,0,&root,error)) return false;
+    std::vector<SectionView> rootChildren;
+    if(!parseChildren(root.payload,root.offset+kHeaderBytes,&rootChildren,error)) return false;
+    SectionView typeSection{},dataSection{},indexSection{};
+    if(!required(rootChildren,"TYPE","TCRF",&typeSection,error)) return false;
+    if(typeSection.signature==std::array<char,4>{'T','C','R','F'})
+        return fail(error,"Havok TCRF external compendium is required but not supplied");
+    if(!required(rootChildren,"DATA","",&dataSection,error)||
+       !required(rootChildren,"INDX","",&indexSection,error)) return false;
+    if(!parseTypeTable(typeSection,&output->types,error)||
+       !parseItems(indexSection,dataSection,output->types,&output->items,error)) {
+        *output={}; return false;
+    }
+    output->dataOffset=dataSection.offset+kHeaderBytes;
+    output->dataSize=dataSection.payload.size();
+    if(error) error->clear();
+    return true;
+}
+
+bool findTagfileField(const TagfileLayout& layout,std::uint32_t typeIndex,
+                      const std::string& name,TagfileField* output,std::string* error) {
+    if(!output||typeIndex==0||typeIndex>=layout.types.size())
+        return fail(error,"Havok field lookup type is out of bounds");
+    std::uint32_t current=typeIndex;
+    for(std::size_t steps=0;steps<layout.types.size();++steps) {
+        const auto& type=layout.types[current];
+        for(const auto& field:type.fields) {
+            if(field.name==name) { *output=field; if(error)error->clear(); return true; }
+        }
+        if(type.parent==0) break;
+        if(type.parent>=layout.types.size()) return fail(error,"Havok inheritance parent is out of bounds");
+        current=type.parent;
+    }
+    return fail(error,"Havok field was not found in class or its parents");
 }
 
 } // namespace siwadroid::havok
