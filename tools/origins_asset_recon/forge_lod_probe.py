@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only comparative structure probe for Origins Egypt LOD resources.
+"""Read-only full-payload structural probe for Origins Egypt LOD resources.
 
-Reads bounded prefixes from selected indexed Forge entries. It reports byte
-agreement, repeated custom-prefix locations, printable runs and window entropy.
-It does not decode geometry or assign semantic meanings to unknown fields.
+This tool reads complete indexed resource payloads (bounded by each stored
+size), reports exact bytes and structural observations, and never decodes or
+assigns semantic meanings to unknown fields.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ DEFAULT_NAMES = [
     "EGY_RUI_Block_Stone_02A_LOD3",
 ]
 CUSTOM_PREFIX = bytes.fromhex("33 aa fb 57 99 fa 04 10")
-MAX_PREFIX_BYTES = 4096
+MAX_RESOURCE_BYTES = 64 * 1024 * 1024
 
 
 class ProbeError(ValueError):
@@ -53,6 +53,23 @@ def printable_runs(data: bytes, minimum: int = 5) -> list[dict[str, Any]]:
     return runs
 
 
+def agreement_ranges(payloads: list[bytes]) -> tuple[int, list[dict[str, int]]]:
+    common_length = min(map(len, payloads))
+    ranges: list[dict[str, int]] = []
+    start = None
+    for offset in range(common_length + 1):
+        same = offset < common_length and all(
+            p[offset] == payloads[0][offset] for p in payloads[1:]
+        )
+        if same and start is None:
+            start = offset
+        elif not same and start is not None:
+            ranges.append({"start": start, "end_exclusive": offset,
+                           "length": offset - start})
+            start = None
+    return common_length, ranges
+
+
 def load_entries(index_path: Path, archive: Path, names: list[str]) -> list[dict[str, Any]]:
     try:
         report = json.loads(index_path.expanduser().read_text(encoding="utf-8"))
@@ -80,16 +97,13 @@ def load_entries(index_path: Path, archive: Path, names: list[str]) -> list[dict
         offset, size = e.get("offset"), e.get("stored_size")
         if (isinstance(offset, bool) or not isinstance(offset, int) or offset < 0 or
             isinstance(size, bool) or not isinstance(size, int) or size <= 0 or
-            offset > actual_size or size > actual_size - offset):
-            raise ProbeError(f"invalid archive range for {name!r}")
+            size > MAX_RESOURCE_BYTES or offset > actual_size or size > actual_size - offset):
+            raise ProbeError(f"invalid or excessive archive range for {name!r}")
         selected.append(e)
     return selected
 
 
-def probe_lods(archive: Path, index_path: Path, names: list[str],
-               prefix_bytes: int = MAX_PREFIX_BYTES) -> dict[str, Any]:
-    if not 1 <= prefix_bytes <= MAX_PREFIX_BYTES:
-        raise ProbeError(f"prefix_bytes must be between 1 and {MAX_PREFIX_BYTES}")
+def probe_lods(archive: Path, index_path: Path, names: list[str]) -> dict[str, Any]:
     archive = archive.expanduser().resolve(strict=True)
     if not archive.is_file():
         raise ProbeError("archive path is not a regular file")
@@ -98,7 +112,7 @@ def probe_lods(archive: Path, index_path: Path, names: list[str],
     payloads: list[bytes] = []
     with archive.open("rb") as stream:
         for entry in entries:
-            size = min(prefix_bytes, entry["stored_size"])
+            size = entry["stored_size"]
             stream.seek(entry["offset"])
             data = stream.read(size)
             if len(data) != size:
@@ -108,9 +122,8 @@ def probe_lods(archive: Path, index_path: Path, names: list[str],
                 "name": entry["name"],
                 "entry_index": entry.get("index"),
                 "resource_id": entry.get("resource_id"),
-                "stored_size": entry["stored_size"],
+                "stored_size": size,
                 "bytes_read": len(data),
-                "prefix_hex": data[:64].hex(" "),
                 "custom_prefix_offsets": [
                     i for i in range(len(data))
                     if data.startswith(CUSTOM_PREFIX, i)
@@ -121,35 +134,23 @@ def probe_lods(archive: Path, index_path: Path, names: list[str],
                      "bits_per_byte": round(entropy(data[i:i + 256]), 4)}
                     for i in range(0, len(data), 256)
                 ],
+                "full_payload_hex": data.hex(),
             })
 
-    common_length = min(map(len, payloads))
-    agreement = []
-    run_start = None
-    for offset in range(common_length + 1):
-        same = offset < common_length and all(
-            payload[offset] == payloads[0][offset] for payload in payloads[1:]
-        )
-        if same and run_start is None:
-            run_start = offset
-        elif not same and run_start is not None:
-            agreement.append({"start": run_start, "end_exclusive": offset,
-                              "length": offset - run_start})
-            run_start = None
-
+    common_length, ranges = agreement_ranges(payloads)
     return {
-        "schema": "siwadroid.origins-lod-structure-probe.v1",
+        "schema": "siwadroid.origins-lod-full-payload-probe.v1",
         "source_file": archive.name,
-        "prefix_bytes_limit": prefix_bytes,
+        "read_mode": "complete indexed resource payloads",
         "resources": records,
         "cross_resource_byte_agreement": {
             "compared_length": common_length,
-            "identical_ranges": agreement,
+            "identical_ranges": ranges,
         },
         "observations": [
-            "Offsets are relative to each indexed resource payload.",
-            "Byte agreement is a comparison only; it does not establish field semantics.",
-            "Entropy windows describe bounded prefixes only.",
+            "All offsets are relative to each indexed resource payload.",
+            "Full payload hex is included so the report is self-contained.",
+            "Byte agreement, entropy and printable strings do not establish field semantics.",
             "No decompression, decryption, geometry decoding, extraction or modification occurred.",
         ],
     }
@@ -159,19 +160,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forge_file", type=Path)
     parser.add_argument("--index-json", type=Path, required=True)
-    parser.add_argument("--prefix-bytes", type=int, default=MAX_PREFIX_BYTES)
     parser.add_argument("--names", nargs="+", default=DEFAULT_NAMES)
-    parser.add_argument("-o", "--output", type=Path, default=Path("lod-structure-probe.json"))
+    parser.add_argument("-o", "--output", type=Path, default=Path("lod-full-payload-probe.json"))
     args = parser.parse_args(argv)
     try:
-        report = probe_lods(args.forge_file, args.index_json, args.names, args.prefix_bytes)
+        report = probe_lods(args.forge_file, args.index_json, args.names)
         args.output.expanduser().write_text(
             json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
     except (OSError, ProbeError) as exc:
-        print(f"LOD structure probe failed: {exc}", file=sys.stderr)
+        print(f"LOD full-payload probe failed: {exc}", file=sys.stderr)
         return 2
     print(f"Probed resources: {len(report['resources'])}")
+    print(f"Total payload bytes: {sum(r['bytes_read'] for r in report['resources'])}")
     print(f"Output: {args.output.expanduser().resolve()}")
     print("Read-only: no resource payload was modified or decoded.")
     return 0
