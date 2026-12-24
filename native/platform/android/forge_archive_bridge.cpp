@@ -48,7 +48,7 @@ constexpr std::size_t kMaxProbeReportBytes = 512U * 1024U;
 void resetProbeReport() {
     std::lock_guard<std::mutex> lock(gReportMutex);
     gProbeReport.clear();
-    gProbeReport = "SiwaDroid Origins resource report\\n";
+    gProbeReport = "SiwaDroid Origins resource report\n";
 }
 
 void appendProbeReport(const char* format, ...) {
@@ -66,7 +66,7 @@ void appendProbeReport(const char* format, ...) {
         static_cast<std::size_t>(written), sizeof(line) - 1U);
     const std::size_t remaining = kMaxProbeReportBytes - gProbeReport.size();
     gProbeReport.append(line, std::min(length, remaining));
-    if (gProbeReport.size() < kMaxProbeReportBytes) gProbeReport.push_back('\\n');
+    if (gProbeReport.size() < kMaxProbeReportBytes) gProbeReport.push_back('\n');
 }
 
 std::string getProbeReport() {
