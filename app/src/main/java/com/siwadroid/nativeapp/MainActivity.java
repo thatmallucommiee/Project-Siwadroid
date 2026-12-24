@@ -1,10 +1,190 @@
 package com.siwadroid.nativeapp;
 
+import android.content.ContentResolver;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
+import android.widget.Toast;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+
 import com.google.androidgamesdk.GameActivity;
 
-/**
- * Native game Activity. GameActivity owns the Android surface, lifecycle,
- * and input bridge; the engine loop runs in android_main.
- */
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public final class MainActivity extends GameActivity {
+    private static final int REQUEST_GAME_FOLDER = 0x5349;
+    private static final String PREFS = "siwadroid_game_data";
+    private static final String KEY_TREE_URI = "origins_game_tree_uri";
+    private static final int MAX_DOCUMENTS = 100_000;
+    private static final int MAX_DEPTH = 32;
+
+    private final ExecutorService archiveExecutor = Executors.newSingleThreadExecutor();
+
+    private static native void nativeBeginForgeScan();
+    private static native boolean nativeAddForgeArchive(int fd, long size, String displayName);
+    private static native int nativeGetIndexedArchiveCount();
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        final SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        final String savedTree = preferences.getString(KEY_TREE_URI, null);
+        if (savedTree != null) {
+            scanGameFolder(Uri.parse(savedTree));
+        } else {
+            requestGameFolder();
+        }
+    }
+
+    private void requestGameFolder() {
+        runOnUiThread(() -> new AlertDialog.Builder(this)
+            .setTitle("Select Assassin's Creed Origins folder")
+            .setMessage("Choose the folder containing DataPC.forge and the other game archives. SiwaDroid reads files in place; it does not copy or modify them.")
+            .setCancelable(false)
+            .setNegativeButton("Later", (dialog, which) ->
+                Toast.makeText(this, "The game folder can be selected after launch.", Toast.LENGTH_LONG).show())
+            .setPositiveButton("Choose folder", (dialog, which) -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                startActivityForResult(intent, REQUEST_GAME_FOLDER);
+            })
+            .show());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_GAME_FOLDER || resultCode != RESULT_OK || data == null) return;
+        final Uri treeUri = data.getData();
+        if (treeUri == null) return;
+
+        final int granted = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            getContentResolver().takePersistableUriPermission(
+                treeUri, granted & Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException ignored) {
+            // The read grant from this picker result can still be used this session.
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_TREE_URI, treeUri.toString()).apply();
+        scanGameFolder(treeUri);
+    }
+
+    private void scanGameFolder(Uri treeUri) {
+        Toast.makeText(this, "Indexing Origins Forge archives…", Toast.LENGTH_SHORT).show();
+        archiveExecutor.execute(() -> {
+            final ContentResolver resolver = getContentResolver();
+            nativeBeginForgeScan();
+
+            int documentsVisited = 0;
+            int archivesOpened = 0;
+            int archivesIndexed = 0;
+            final ArrayDeque<DirectoryNode> pending = new ArrayDeque<>();
+            final String rootDocumentId;
+            try {
+                rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
+            } catch (RuntimeException error) {
+                showScanResult("Cannot open the selected game folder: " + error.getMessage());
+                return;
+            }
+            pending.add(new DirectoryNode(rootDocumentId, 0));
+
+            while (!pending.isEmpty() && documentsVisited < MAX_DOCUMENTS) {
+                final DirectoryNode directory = pending.removeFirst();
+                final Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                    treeUri, directory.documentId);
+                final String[] columns = {
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE
+                };
+
+                try (Cursor cursor = resolver.query(childrenUri, columns, null, null, null)) {
+                    if (cursor == null) continue;
+                    final int idColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+                    final int nameColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                    final int mimeColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
+                    final int sizeColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+                    if (idColumn < 0 || nameColumn < 0 || mimeColumn < 0) continue;
+
+                    while (cursor.moveToNext() && documentsVisited < MAX_DOCUMENTS) {
+                        documentsVisited++;
+                        final String documentId = cursor.getString(idColumn);
+                        final String displayName = cursor.getString(nameColumn);
+                        final String mimeType = cursor.getString(mimeColumn);
+                        if (documentId == null || displayName == null) continue;
+
+                        if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mimeType)) {
+                            if (directory.depth < MAX_DEPTH) {
+                                pending.addLast(new DirectoryNode(documentId, directory.depth + 1));
+                            }
+                            continue;
+                        }
+
+                        if (!displayName.toLowerCase(Locale.ROOT).endsWith(".forge")) continue;
+                        archivesOpened++;
+                        final Uri documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
+                        try (ParcelFileDescriptor descriptor = resolver.openFileDescriptor(documentUri, "r")) {
+                            if (descriptor == null) continue;
+                            long size = descriptor.getStatSize();
+                            if (size <= 0 && sizeColumn >= 0 && !cursor.isNull(sizeColumn)) {
+                                size = cursor.getLong(sizeColumn);
+                            }
+                            if (size <= 0) continue;
+                            if (nativeAddForgeArchive(descriptor.getFd(), size, displayName)) {
+                                archivesIndexed++;
+                            }
+                        } catch (IOException | RuntimeException error) {
+                            android.util.Log.w("SiwaDroidNative",
+                                "Could not index " + displayName + ": " + error.getMessage());
+                        }
+                    }
+                } catch (RuntimeException error) {
+                    android.util.Log.w("SiwaDroidNative",
+                        "Cannot enumerate game folder: " + error.getMessage());
+                }
+            }
+
+            final int nativeCount = nativeGetIndexedArchiveCount();
+            final String result = "Origins scan: " + archivesIndexed + " indexed / "
+                + archivesOpened + " Forge files; " + documentsVisited
+                + " documents visited" + (documentsVisited >= MAX_DOCUMENTS ? " (limit reached)" : "")
+                + ". Native index count: " + nativeCount + ".";
+            showScanResult(result);
+        });
+    }
+
+    private void showScanResult(String message) {
+        runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+        android.util.Log.i("SiwaDroidNative", message);
+    }
+
+    @Override
+    protected void onDestroy() {
+        archiveExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
+    private static final class DirectoryNode {
+        final String documentId;
+        final int depth;
+        DirectoryNode(String documentId, int depth) {
+            this.documentId = documentId;
+            this.depth = depth;
+        }
+    }
 }
