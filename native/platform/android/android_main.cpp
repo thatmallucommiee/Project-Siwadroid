@@ -282,15 +282,23 @@ extern "C" void android_main(android_app* app) {
     while (!app->destroyRequested) {
         int events = 0;
         android_poll_source* source = nullptr;
-        const int timeout = (state.resumed && state.renderer)
-            ? kActivePollTimeoutMs : -1;
-        while (ALooper_pollOnce(timeout, nullptr, &events,
-                                reinterpret_cast<void**>(&source)) >= 0) {
-            if (source != nullptr) source->process(app, source);
-            if (app->destroyRequested) break;
+        const bool shouldRender = state.resumed && state.renderer != nullptr;
+        const int timeout = shouldRender ? kActivePollTimeoutMs : -1;
+
+        // Process one looper result per iteration. Draining the looper with a
+        // blocking poll inside a nested loop can postpone rendering while
+        // Android keeps delivering input/window callbacks.
+        const int ident = ALooper_pollOnce(
+            timeout, nullptr, &events, reinterpret_cast<void**>(&source));
+        if (ident >= 0 && source != nullptr) {
+            source->process(app, source);
         }
         if (app->destroyRequested) break;
+
         if (state.resumed && state.renderer) {
+            if (!state.firstFrameLogged) {
+                appendJavaLog(app, "Entering active Vulkan frame loop");
+            }
             if (!state.renderer->drawFrame()) {
                 const std::string error = state.renderer->lastError();
                 __android_log_print(ANDROID_LOG_ERROR, kTag,
