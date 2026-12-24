@@ -90,9 +90,12 @@ bool VulkanRenderer::selectPhysicalDevice() {
         for (std::uint32_t i = 0; i < queueCount; ++i) {
             VkBool32 present = VK_FALSE;
             if (vkGetPhysicalDeviceSurfaceSupportKHR(candidate, i, surface_, &present) != VK_SUCCESS) continue;
-            if ((queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0 && present == VK_TRUE) {
+            if (queues[i].queueCount > 0 &&
+                (queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0 && present == VK_TRUE) {
                 physicalDevice_ = candidate;
                 report_.graphicsQueueFamily = i;
+                report_.graphicsQueueCount = queues[i].queueCount;
+                report_.graphicsQueueFlags = static_cast<std::uint32_t>(queues[i].queueFlags);
                 break;
             }
         }
@@ -109,6 +112,37 @@ bool VulkanRenderer::selectPhysicalDevice() {
     report_.apiVersion = properties.apiVersion;
     report_.vendorId = properties.vendorID;
     report_.deviceId = properties.deviceID;
+    report_.driverVersion = properties.driverVersion;
+    report_.deviceType = static_cast<std::uint32_t>(properties.deviceType);
+    report_.maxImageDimension2D = properties.limits.maxImageDimension2D;
+    report_.maxUniformBufferRange = properties.limits.maxUniformBufferRange;
+    report_.maxStorageBufferRange = properties.limits.maxStorageBufferRange;
+    report_.maxMemoryAllocationCount = properties.limits.maxMemoryAllocationCount;
+    report_.maxBoundDescriptorSets = properties.limits.maxBoundDescriptorSets;
+
+    std::uint32_t extensionCount = 0;
+    if (vkEnumerateDeviceExtensionProperties(physicalDevice_, nullptr, &extensionCount, nullptr) == VK_SUCCESS) {
+        report_.deviceExtensionCount = extensionCount;
+    }
+
+    VkPhysicalDeviceFeatures availableFeatures{};
+    vkGetPhysicalDeviceFeatures(physicalDevice_, &availableFeatures);
+    report_.geometryShaderAvailable = availableFeatures.geometryShader == VK_TRUE;
+    report_.tessellationShaderAvailable = availableFeatures.tessellationShader == VK_TRUE;
+    report_.sparseBindingAvailable = availableFeatures.sparseBinding == VK_TRUE;
+    report_.samplerAnisotropyAvailable = availableFeatures.samplerAnisotropy == VK_TRUE;
+
+    VkPhysicalDeviceMemoryProperties memoryProperties{};
+    vkGetPhysicalDeviceMemoryProperties(physicalDevice_, &memoryProperties);
+    report_.memoryHeapCount = memoryProperties.memoryHeapCount;
+    report_.memoryTypeCount = memoryProperties.memoryTypeCount;
+    for (std::uint32_t i = 0; i < memoryProperties.memoryHeapCount; ++i) {
+        const auto& heap = memoryProperties.memoryHeaps[i];
+        if ((heap.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0) {
+            report_.deviceLocalHeapBytes += static_cast<std::uint64_t>(heap.size);
+        }
+    }
+
     report_.swapchainExtension = true;
     return true;
 }
@@ -149,6 +183,12 @@ bool VulkanRenderer::createSwapchain() {
         lastError_ = "Surface images do not support transfer-destination usage";
         return false;
     }
+    report_.surfaceMinImageCount = capabilities.minImageCount;
+    report_.surfaceMaxImageCount = capabilities.maxImageCount;
+    report_.surfaceMinWidth = capabilities.minImageExtent.width;
+    report_.surfaceMinHeight = capabilities.minImageExtent.height;
+    report_.surfaceMaxWidth = capabilities.maxImageExtent.width;
+    report_.surfaceMaxHeight = capabilities.maxImageExtent.height;
 
     std::uint32_t formatCount = 0;
     result = vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice_, surface_, &formatCount, nullptr);
@@ -162,6 +202,7 @@ bool VulkanRenderer::createSwapchain() {
         lastError_ = "Surface format enumeration failed";
         return false;
     }
+    report_.surfaceFormatCount = formatCount;
 
     VkSurfaceFormatKHR selected = formats.front();
     for (const auto& format : formats) {
