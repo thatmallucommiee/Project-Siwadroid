@@ -96,3 +96,52 @@ marker-to-name region across the four resources, then compare the bytes after
 the name terminator and subsequent repeated structures. Do not label the
 candidate fields until their relationships are validated against additional
 resources. The 14-byte LOD3 shift is a useful test case for any proposed layout.
+
+## Targeted region comparison
+
+The new read-only region comparator was run against the same four complete
+payloads. Its region definitions are explicit: the marker-to-name region starts
+at the second 8-byte marker and ends immediately before the resource-name
+string; the post-name region starts after the name and its NUL terminator.
+
+### Marker-to-name region
+
+All four regions are exactly 54 bytes. Their byte-for-byte agreement ranges,
+relative to the start of the second marker, are:
+
+| Start | End exclusive | Length |
+|---:|---:|---:|
+| 0 | 19 | 19 |
+| 21 | 23 | 2 |
+| 25 | 27 | 2 |
+| 31 | 34 | 3 |
+| 36 | 37 | 1 |
+| 39 | 43 | 4 |
+| 45 | 48 | 3 |
+| 50 | 54 | 4 |
+
+The first 19 bytes are therefore common to all four records. The remaining
+positions vary, but the agreement ranges show that the region is not simply
+four unrelated byte strings. These ranges are positional facts only; they do
+not identify integer fields, hashes, offsets, or flags.
+
+### Post-name region
+
+For the first 128 bytes after the name terminator, the exact agreement ranges
+are:
+
+| Start | End exclusive | Length |
+|---:|---:|---:|
+| 0 | 1 | 1 |
+| 6 | 14 | 8 |
+| 18 | 20 | 2 |
+
+This is a separate alignment from the marker-to-name comparison: each resource
+is aligned at the end of its own name, not at a fixed absolute payload offset.
+The repeated bytes are evidence of shared post-name structure, but not proof
+of a particular schema or data type.
+
+The comparator is implemented in
+`tools/origins_asset_recon/forge_lod_region_compare.py`, with unit tests in
+`tools/origins_asset_recon/tests/test_forge_lod_region_compare.py`. Run it
+using the command documented in the reconnaissance tool README.
