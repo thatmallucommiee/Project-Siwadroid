@@ -59,18 +59,15 @@ def parse_forge_v28(path: Path) -> dict[str, Any]:
         index_header_offset = 0x41A
         h = read_exact_at(stream, index_header_offset, 28, file_size)
         total_files = u32(h, 0)
-        chunk_files_max = u32(h, 28 - 0) if False else None
 
         # The chunk descriptor is reached through the observed pointer at 0x43E.
         chunk_descriptor_offset = u32(read_exact_at(stream, 0x43E, 4, file_size), 0)
-        chunk = read_exact_at(stream, chunk_descriptor_offset, 32, file_size)
+        chunk = read_exact_at(stream, chunk_descriptor_offset, 44, file_size)
         chunk_files = u32(chunk, 0)
         chunk_start = U64.unpack_from(chunk, 8)[0]
         chunk_next = U64.unpack_from(chunk, 16)[0]
-        metadata_offset = U32.unpack_from(chunk, 28)[0]
-        # The data boundary is a 32-bit value at descriptor offset + 32 in this
-        # observed layout, so read it separately rather than overrun the descriptor.
-        data_boundary = u32(read_exact_at(stream, chunk_descriptor_offset + 32, 4, file_size), 0)
+        metadata_offset = u32(chunk, 32)
+        data_boundary = u32(chunk, 40)
 
         # For the verified single-chunk Origins sample, the offset table begins
         # at chunk_start and the metadata table begins at metadata_offset.
