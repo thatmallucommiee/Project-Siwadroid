@@ -185,3 +185,83 @@ python tools/origins_asset_recon/forge_lod_region_compare.py \
 This comparison will test whether the marker-to-name and post-name patterns
 generalize across a different named asset family. It will not by itself prove
 that either family contains decoded geometry.
+
+## Second independent family: Stone_01A
+
+The owner ran the region comparator against all four LODs of
+`EGY_RUI_Block_Stone_01A` alongside the original `Stone_02A` family.
+All eight complete indexed payloads were read successfully, and each returned
+a 54-byte marker-to-name region plus 256 post-name bytes. The supplied
+comparison report is
+`siwadroid-two-mesh-families-region-compare.json` (kept outside Git because
+it is derived from a commercial game archive).
+
+| Family | LOD | Entry | Stored bytes | Second marker | Name offset |
+|---|---:|---:|---:|---:|---:|
+| Stone_01A | 0 | 35302 | 47,166 | 61 | 115 |
+| Stone_01A | 1 | 42230 | 22,050 | 61 | 115 |
+| Stone_01A | 2 | 5454 | 13,098 | 61 | 115 |
+| Stone_01A | 3 | 1049 | 1,762 | 61 | 115 |
+
+All four `Stone_01A` resources include a NUL terminator after the resource
+name. As with `Stone_02A`, the name begins exactly 54 bytes after the second
+marker. Unlike `Stone_02A`, the second marker is at offset 61 for every LOD.
+
+### Byte agreement within each family and across both families
+
+For the 54-byte marker-to-name region, exact agreement ranges are:
+
+| Comparison set | Identical relative ranges (end exclusive) |
+|---|---|
+| Stone_02A (4 LODs) | [0,19), [21,23), [25,27), [31,34), [36,37), [39,43), [45,48), [50,54) |
+| Stone_01A (4 LODs) | [0,19), [22,23), [25,27), [31,34), [36,37), [39,43), [46,48), [50,54) |
+| All 8 resources | [0,19), [22,23), [25,27), [31,34), [36,37), [39,43), [46,48), [50,54) |
+
+The family-specific agreement differs at relative offsets 21 and 45. Those
+positions are not globally invariant across both families. The ranges above
+are exact byte comparisons, not field interpretations.
+
+For the 256-byte post-name windows, agreement ranges are:
+
+| Comparison set | Identical relative ranges (end exclusive) |
+|---|---|
+| Stone_02A (4 LODs) | [0,1), [6,14), [18,20) |
+| Stone_01A (4 LODs) | [0,1), [6,13), [19,22) |
+| All 8 resources | [0,1), [6,13), [19,20) |
+
+The common post-name agreement across all eight resources is therefore sparse.
+No vertex, index, normal, UV, bounds, compression, or other geometry semantics
+are inferred from these observations.
+
+## Third independent family selected from the index
+
+The local Egypt Forge index contains another complete four-LOD family with a
+different asset prefix and category: `BIO_Boulder_MED_Climb_03`. It is selected
+as the next cross-family validation target, not yet inspected at payload level.
+
+| LOD | Entry index | Stored bytes |
+|---|---:|---:|
+| LOD0 | 35228 | 102,337 |
+| LOD1 | 38364 | 20,362 |
+| LOD2 | 4650 | 12,217 |
+| LOD3 | 237 | 7,711 |
+
+These are index observations only. Run the existing read-only comparator
+against the four names:
+
+```sh
+python tools/origins_asset_recon/forge_lod_region_compare.py \
+  "/storage/emulated/0/Download/ACOrigins/Assassins Creed Origins/DataPC_ACE_Egypt.forge" \
+  --index-json "$HOME/siwadroid-egypt-forge-index.json" \
+  --names \
+    BIO_Boulder_MED_Climb_03_LOD0 \
+    BIO_Boulder_MED_Climb_03_LOD1 \
+    BIO_Boulder_MED_Climb_03_LOD2 \
+    BIO_Boulder_MED_Climb_03_LOD3 \
+  --post-name-bytes 256 \
+  --output "$HOME/siwadroid-third-family-region-compare.json"
+```
+
+The third-family result will test whether the observed marker-to-name
+relationship extends beyond the two stone-block families. The comparator
+remains read-only and does not decode or assign meanings to payload fields.
