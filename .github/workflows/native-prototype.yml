@@ -54,6 +54,16 @@ jobs:
           test -n "$GLSLC"
           echo "$(dirname "$GLSLC")" >> "$GITHUB_PATH"
           "$GLSLC" --version
+      - name: Build and run native Forge v28 parser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \
+            -I native \
+            native/assets/forge/forge_v28_index.cpp \
+            native/tests/forge_v28_index_test.cpp \
+            -o /tmp/siwadroid-forge-v28-tests
+          /tmp/siwadroid-forge-v28-tests
       - name: Test Origins asset reconnaissance tools
         run: python -m unittest discover -s tools/origins_asset_recon/tests -v
       - name: Reject compatibility runtime dependencies in native target
