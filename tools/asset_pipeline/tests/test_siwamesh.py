@@ -1,6 +1,6 @@
 import struct
 import unittest
-from siwamesh import HEADER, convert_obj, decode, encode
+from tools.asset_pipeline.siwamesh import HEADER, convert_obj, decode, encode
 
 TRIANGLE="v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n"
 
