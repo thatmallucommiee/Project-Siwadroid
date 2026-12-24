@@ -254,7 +254,10 @@ bool VulkanRenderer::drawFrame() {
     vkCmdPipelineBarrier(commandBuffer_, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &toTransfer);
 
-    const VkClearColorValue clear{{0.035F, 0.055F, 0.09F, 1.0F}};
+    // Deliberately visible diagnostic clear while the geometry pipeline is
+    // under development. The previous near-black value looked like a crash
+    // on phone displays even when Vulkan presentation was functioning.
+    const VkClearColorValue clear{{0.12F, 0.22F, 0.36F, 1.0F}};
     const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     vkCmdClearColorImage(commandBuffer_, swapchainImages_[imageIndex],
                          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &clear, 1, &range);
