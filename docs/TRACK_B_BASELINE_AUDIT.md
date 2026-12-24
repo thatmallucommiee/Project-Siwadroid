@@ -84,7 +84,9 @@ The CMake target currently compiles `android_main.cpp` and `vulkan_renderer.cpp`
 - [x] Out-of-date/suboptimal swapchain recreation implemented.
 - [x] Android resume/focus state separated.
 - [x] CI push trigger added for Track B.
-- [x] Baseline CI ARM64 build and APK verification passed on commit `aa14a72` (run #38).\n- [ ] CI validation of the capability-report and Vulkan 1.0 alignment changes (run #44; in progress).\n- [x] Add a repeatable POCO X7 installation and log-capture procedure (`docs/TRACK_B_DEVICE_VALIDATION.md`).
+- [x] Baseline CI ARM64 build and APK verification passed on commit `aa14a72` (run #38).
+- [ ] CI validation of the capability-report and Vulkan 1.0 alignment changes (run #44; in progress).
+- [x] Add a repeatable POCO X7 installation and log-capture procedure (`docs/TRACK_B_DEVICE_VALIDATION.md`).
 - [ ] POCO X7 app launch verified.
 - [ ] Mali Vulkan clear/present verified.
 - [ ] Triangle and textured-mesh rendering verified.
