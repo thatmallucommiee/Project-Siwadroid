@@ -281,6 +281,30 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                                 className.c_str(), count);
                         }
                     }
+                    std::unordered_set<std::uint32_t> arrayTypesLogged;
+                    for (std::size_t itemIndex = 1; itemIndex < layout.items.size(); ++itemIndex) {
+                        const auto& item = layout.items[itemIndex];
+                        if (item.kind != 0x10U || item.typeIndex >= layout.types.size()) continue;
+                        const auto& objectType = layout.types[item.typeIndex];
+                        const bool geometryClass =
+                            objectType.name.find("Mesh") != std::string::npos ||
+                            objectType.name.find("Geometry") != std::string::npos ||
+                            objectType.name.find("hknp") != std::string::npos;
+                        if (!geometryClass || !arrayTypesLogged.insert(item.typeIndex).second) continue;
+                        for (const auto& field : objectType.fields) {
+                            siwadroid::havok::TagfileArrayRef array{};
+                            if (!siwadroid::havok::readTagfileArrayField(
+                                    layout, decoded, static_cast<std::uint32_t>(itemIndex),
+                                    field.name, &array, &tagfileError)) {
+                                continue;
+                            }
+                            const auto& elementType = layout.types[array.elementTypeIndex];
+                            __android_log_print(ANDROID_LOG_INFO, kTag,
+                                "Havok geometry array: class=%s field=%s count=%u element=%s item=%u",
+                                objectType.name.c_str(), field.name.c_str(), array.count,
+                                elementType.name.c_str(), array.itemIndex);
+                        }
+                    }
                 } else {
                     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Decoded Origins chunk is not a supported in-file TYPE TAG0: wrapper=%zu chunk=%zu: %s",
