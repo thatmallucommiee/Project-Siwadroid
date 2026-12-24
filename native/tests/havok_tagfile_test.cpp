@@ -122,8 +122,8 @@ int main() {
     if (!check(info.typeSectionCount == 1 && info.dataSectionCount == 1 &&
                info.itemSectionCount == 1 && info.patchSectionCount == 0,
                "required sections counted")) return 1;
-    if (!check(info.typeStringSectionCount == 2 && info.typeBodySectionCount == 1,
-               "nested type metadata sections counted")) return 1;
+    if (!check(info.typeStringSectionCount == 1 && info.typeBodySectionCount == 1,
+               "type-name and type-body sections counted")) return 1;
     if (!check(info.sectionCount == 10, "all root and child sections counted")) return 1;
 
     TagfileLayout layout{};
