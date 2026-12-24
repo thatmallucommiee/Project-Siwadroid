@@ -69,18 +69,8 @@ std::string classifyPayload(const std::uint32_t decodedSize,
                             const std::uint8_t marker0,
                             const std::uint8_t marker1) {
     if (decodedSize == storedSize) return "equal-size (raw candidate)";
-    if ((marker0 == 0x8CU || marker0 == 0x0CU) &&
-        (marker1 == 6U || marker1 == 10U || marker1 == 12U ||
-         marker1 == 5U || marker1 == 11U)) {
-        switch (marker1) {
-            case 6U: return "Oodle codec type 6 (Kraken)";
-            case 10U: return "Oodle codec type 10 (Mermaid/Selkie)";
-            case 12U: return "Oodle codec type 12 (Leviathan)";
-            case 5U: return "Oodle codec type 5 (LZNA)";
-            case 11U: return "Oodle codec type 11 (BitKnit)";
-            default: break;
-        }
-    }
+    // These bytes are inside the compressed payload. They are not the
+    // Forge compression-section codec selector and cannot identify Oodle.
     return "compressed or unknown payload";
 }
 
