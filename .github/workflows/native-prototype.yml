@@ -181,8 +181,7 @@ jobs:
             Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan \
             Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive \
             Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount \
-            Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource \
-; do
+            Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource; do
             "$NM" -D --defined-only "${RUNNER_TEMP}/libsiwadroid_native.so" | grep -Fq "$symbol" || {
               echo "Missing exported game-data JNI symbol: $symbol"
               exit 1
