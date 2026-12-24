@@ -48,7 +48,7 @@ class ForgeLodProbeTests(unittest.TestCase):
                              payloads[0])
             self.assertEqual(result["resources"][0]["custom_prefix_offsets"], [0])
             self.assertEqual(result["cross_resource_byte_agreement"]["identical_ranges"][0],
-                             {"start": 0, "end_exclusive": 8, "length": 8})
+                             {"start": 0, "end_exclusive": 15, "length": 15})
             self.assertEqual(archive.read_bytes(), before)
 
     def test_rejects_missing_name(self):
