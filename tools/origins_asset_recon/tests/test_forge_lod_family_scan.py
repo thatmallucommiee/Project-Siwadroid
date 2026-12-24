@@ -32,7 +32,9 @@ class ForgeLodFamilyScanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); archive=root/"DataPC_ACE_Egypt.forge"; marker=probe.CUSTOM_PREFIX
             names=[f"TEST_Mesh_LOD{i}" for i in range(4)]
-            payloads=[marker+b"HEAD"+marker+b"META"+n.encode()+b"\0POST"+bytes([i]) for i,n in enumerate(names)]
+            # Regression: an extra marker after the resource name must not be mistaken
+            # for the name-header marker (the old second-marker rule failed here).
+            payloads=[marker+b"HEAD"+n.encode()+b"\0POST"+marker+bytes([i]) for i,n in enumerate(names)]
             data=b"ARCHIVE!"; entries=[]
             for i,payload in enumerate(payloads):
                 entries.append({"index":i,"name":names[i],"offset":len(data),"stored_size":len(payload),"resource_id":i+1}); data+=payload
