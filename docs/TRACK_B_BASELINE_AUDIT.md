@@ -2,7 +2,7 @@
 
 **Branch:** `track-b-fuzzy-native-runtime`  
 **Audit date:** 2026-12-24  
-**Status:** Baseline ARM64 CI build verified. Vulkan capability diagnostics and Vulkan 1.0 minimum-version alignment are committed; latest code validation is running in workflow run #44. POCO X7 device validation has not been performed.
+**Status:** Baseline and updated ARM64 CI builds verified. Vulkan capability diagnostics, Vulkan 1.0 minimum-version alignment and the CI version-contract check passed in workflow run #51. POCO X7 device validation has not been performed.
 
 ## Existing implementation
 
@@ -85,7 +85,7 @@ The CMake target currently compiles `android_main.cpp` and `vulkan_renderer.cpp`
 - [x] Android resume/focus state separated.
 - [x] CI push trigger added for Track B.
 - [x] Baseline CI ARM64 build and APK verification passed on commit `aa14a72` (run #38).
-- [ ] CI validation of the capability-report and Vulkan 1.0 alignment changes (run #44; in progress).
+- [x] CI validation of capability-report and Vulkan 1.0 alignment changes passed (run #44).\n- [x] CI Vulkan manifest/native version-contract check, ARM64 APK build and payload verification passed (run #51).
 - [x] Add a repeatable POCO X7 installation and log-capture procedure (`docs/TRACK_B_DEVICE_VALIDATION.md`).
 - [ ] POCO X7 app launch verified.
 - [ ] Mali Vulkan clear/present verified.
