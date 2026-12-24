@@ -5,6 +5,7 @@
 #include <jni.h>
 #include <android/log.h>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstdint>
