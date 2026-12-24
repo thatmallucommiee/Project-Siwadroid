@@ -54,30 +54,37 @@ bool check(bool condition, const char* label) {
 }
 std::vector<std::uint8_t> makeTagfile() {
     const std::vector<std::uint8_t> sdk{'2','0','1','6','0','2','0','0'};
-    const std::vector<std::uint8_t> data{42,0,0,0};
+    std::vector<std::uint8_t> data;
+    le32(data,42); // Root.value
+    le32(data,2);  // Root.vertices -> ITEM 2
+    for(unsigned i=0;i<12;++i) data.push_back(0); // remaining hkArray slot bytes
+    le32(data,10); le32(data,20); le32(data,30); // ITEM 2: three int32 values
 
     const std::vector<std::uint8_t> typeStrings{
-        0,'R','o','o','t',0,'i','n','t','3','2',0
+        0,'R','o','o','t',0,'i','n','t','3','2',0,
+        'h','k','A','r','r','a','y',0,'t','T','y','p','e',0
     };
-    const std::vector<std::uint8_t> fieldStrings{0,'v','a','l','u','e',0};
+    const std::vector<std::uint8_t> fieldStrings{
+        0,'v','a','l','u','e',0,'v','e','r','t','i','c','e','s',0
+    };
 
     std::vector<std::uint8_t> typeNames;
-    packed(typeNames,3); // null type plus Root and int32
+    packed(typeNames,4); // null type plus Root, int32 and hkArray
     packed(typeNames,1); packed(typeNames,0); // Root, no template parameters
     packed(typeNames,2); packed(typeNames,0); // int32, no template parameters
+    packed(typeNames,3); packed(typeNames,1); // hkArray<T>
+    packed(typeNames,4); packed(typeNames,2); // T=int32
 
     std::vector<std::uint8_t> typeBodies;
     packed(typeBodies,1); // Root
     packed(typeBodies,0); // parent
     packed(typeBodies,1U|8U|32U); // format, size/alignment, fields
     packed(typeBodies,7); // class format
-    packed(typeBodies,4); // Root size
+    packed(typeBodies,20); // Root size
     packed(typeBodies,4); // Root alignment
-    packed(typeBodies,1); // one field, no properties
-    packed(typeBodies,1); // field name "value"
-    packed(typeBodies,0x20); // serialised data field
-    packed(typeBodies,0); // offset
-    packed(typeBodies,2); // field type int32
+    packed(typeBodies,2); // two fields
+    packed(typeBodies,1); packed(typeBodies,0x20); packed(typeBodies,0); packed(typeBodies,2);
+    packed(typeBodies,2); packed(typeBodies,0x20); packed(typeBodies,4); packed(typeBodies,3);
 
     packed(typeBodies,2); // int32
     packed(typeBodies,0); // parent
@@ -86,6 +93,14 @@ std::vector<std::uint8_t> makeTagfile() {
     packed(typeBodies,4); // int32 size
     packed(typeBodies,4); // int32 alignment
 
+    packed(typeBodies,3); // hkArray<int32>
+    packed(typeBodies,0); // parent
+    packed(typeBodies,1U|2U|8U); // format, subtype, size/alignment
+    packed(typeBodies,8); // dynamic array format
+    packed(typeBodies,2); // subtype int32
+    packed(typeBodies,16); // 64-bit hkArray slot
+    packed(typeBodies,8); // alignment
+
     std::vector<std::uint8_t> typeChildren;
     append(typeChildren,section("TSTR",typeStrings,1));
     append(typeChildren,section("FSTR",fieldStrings,1));
@@ -93,9 +108,10 @@ std::vector<std::uint8_t> makeTagfile() {
     append(typeChildren,section("TBOD",typeBodies,1));
 
     std::vector<std::uint8_t> itemTable(12,0); // null item
-    itemTable.insert(itemTable.end(),{1,0,0,0x10}); // type 1, object item
-    le32(itemTable,0); // DATA offset
-    le32(itemTable,1); // one Root object
+    itemTable.insert(itemTable.end(),{1,0,0,0x10}); // item 1: Root object
+    le32(itemTable,0); le32(itemTable,1);
+    itemTable.insert(itemTable.end(),{2,0,0,0x20}); // item 2: int32 run
+    le32(itemTable,20); le32(itemTable,3);
     std::vector<std::uint8_t> indexChildren;
     append(indexChildren,section("ITEM",itemTable,1));
 
@@ -131,16 +147,17 @@ int main() {
         std::cerr << error << '\n';
         return 1;
     }
-    if (!check(layout.types.size()==3 && layout.items.size()==2,"type and item counts recovered")) return 1;
-    if (!check(layout.types[1].name=="Root" && layout.types[1].fields.size()==1,
+    if (!check(layout.types.size()==4 && layout.items.size()==3,"type and item counts recovered")) return 1;
+    if (!check(layout.types[1].name=="Root" && layout.types[1].fields.size()==2,
                "Root class and field metadata recovered")) return 1;
     if (!check(layout.types[1].fields[0].name=="value" &&
                layout.types[1].fields[0].typeIndex==2 &&
                layout.types[1].fields[0].offset==0,
                "Root field declaration recovered")) return 1;
     if (!check(layout.items[1].typeIndex==1 && layout.items[1].count==1 &&
-               layout.items[1].kind==0x10,
-               "root object item recovered")) return 1;
+               layout.items[1].kind==0x10 && layout.items[2].typeIndex==2 &&
+               layout.items[2].count==3 && layout.items[2].kind==0x20,
+               "root object and primitive run items recovered")) return 1;
     siwadroid::havok::TagfileField rootField{};
     if (!check(findTagfileField(layout,1,"value",&rootField,&error),
                "field lookup succeeds")) return 1;
@@ -154,6 +171,21 @@ int main() {
                    layout,bytes,rootValue,&integerValue,&error),
                "typed integer field reads")) return 1;
     if (!check(integerValue==42,"typed integer field value matches DATA")) return 1;
+    siwadroid::havok::TagfileArrayRef vertices{};
+    if (!check(siwadroid::havok::readTagfileArrayField(
+                   layout,bytes,1,"vertices",&vertices,&error),
+               "dynamic Havok array reference resolves")) return 1;
+    if (!check(vertices.itemIndex==2 && vertices.elementTypeIndex==2 &&
+               vertices.count==3,"Havok array count and element type recovered")) return 1;
+    siwadroid::havok::TagfileValueRef secondVertex{};
+    if (!check(siwadroid::havok::locateTagfileArrayElement(
+                   layout,vertices,1,&secondVertex,&error),
+               "Havok array element offset resolves")) return 1;
+    std::uint64_t secondValue=0;
+    if (!check(siwadroid::havok::readTagfileUnsigned(
+                   layout,bytes,secondVertex,&secondValue,&error),
+               "Havok array element reads")) return 1;
+    if (!check(secondValue==20,"Havok array element value matches DATA")) return 1;
 
     auto bad = bytes;
     bad[0] = 0; bad[1] = 0; bad[2] = 0; bad[3] = 7;
