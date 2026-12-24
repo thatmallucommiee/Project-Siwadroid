@@ -518,9 +518,31 @@ bool readTagfileFloat(const TagfileLayout& layout,
         std::memcpy(output,&bits,sizeof(bits));
     } else if(format==0x74605U) {
         if(checked<2U) return fail(error,"Havok half slot is truncated");
-        const std::uint32_t bits=static_cast<std::uint32_t>(
-            static_cast<std::uint16_t>(data[value.offset]) |
-            static_cast<std::uint16_t>(static_cast<std::uint16_t>(data[value.offset+1U])<<8U)) << 16U;
+        const std::uint16_t half=static_cast<std::uint16_t>(data[value.offset]) |
+            static_cast<std::uint16_t>(static_cast<std::uint16_t>(data[value.offset+1U])<<8U);
+        const std::uint32_t sign=static_cast<std::uint32_t>(half&0x8000U)<<16U;
+        std::uint32_t exponent=(half>>10U)&0x1fU;
+        std::uint32_t mantissa=half&0x03ffU;
+        std::uint32_t bits=0;
+        if(exponent==0U) {
+            if(mantissa==0U) {
+                bits=sign;
+            } else {
+                int unbiased=-14;
+                while((mantissa&0x0400U)==0U) {
+                    mantissa<<=1U;
+                    --unbiased;
+                }
+                mantissa&=0x03ffU;
+                const auto floatExponent=static_cast<std::uint32_t>(unbiased+127);
+                bits=sign|(floatExponent<<23U)|(mantissa<<13U);
+            }
+        } else if(exponent==0x1fU) {
+            bits=sign|0x7f800000U|(mantissa<<13U);
+        } else {
+            exponent=exponent-15U+127U;
+            bits=sign|(exponent<<23U)|(mantissa<<13U);
+        }
         std::memcpy(output,&bits,sizeof(bits));
     } else {
         return fail(error,"Havok value is not a supported float32 or Havok half");
