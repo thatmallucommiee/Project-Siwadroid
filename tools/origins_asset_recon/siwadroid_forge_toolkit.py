@@ -147,10 +147,29 @@ def find_embedded_name(data: bytes, expected: str,
     expected_key = expected.replace("_", "")
     identifiers = list(IDENTIFIER.finditer(data))
     for match in identifiers:
-        embedded = match.group(0).decode("ascii")
-        if embedded.replace("_", "") != expected_key:
+        embedded_run = match.group(0).decode("ascii")
+        normalized_run = embedded_run.replace("_", "")
+        if not normalized_run.endswith(expected_key):
+            continue
+        # Permit a fused uppercase header token, but require the complete
+        # resource identifier as an exact normalized suffix.
+        normalized_prefix = normalized_run[:-len(expected_key)] if expected_key else normalized_run
+        if normalized_prefix and not re.fullmatch(r"[A-Z]+", normalized_prefix):
             continue
         pos, end = match.span()
+        if normalized_prefix:
+            consumed = 0
+            suffix_start = pos
+            for index, char in enumerate(embedded_run):
+                if char != "_":
+                    consumed += 1
+                if consumed > len(normalized_prefix):
+                    suffix_start = pos + index
+                    break
+        else:
+            suffix_start = pos
+        pos = suffix_start
+        embedded = data[pos:end].decode("ascii")
         preceding = [marker for marker in marker_positions if marker < pos]
         if preceding:
             marker = preceding[-1]
@@ -189,8 +208,8 @@ def compare_resources(archive: Path, report: dict[str, Any], names: list[str],
             if len(data) != entry["stored_size"]:
                 raise ToolkitError(f"short read for {entry['name']!r}")
             markers = [m.start() for m in re.finditer(re.escape(CUSTOM_PREFIX), data)]
-            if not markers:
-                raise ToolkitError(f"expected at least one marker in {entry['name']!r}")
+            if len(markers) < 2:
+                raise ToolkitError(f"expected at least two markers in {entry['name']!r}")
             marker, name_start, name_end, embedded = find_embedded_name(data, entry["name"], markers)
             header = data[marker:name_start]
             post = data[name_end:name_end + post_name_bytes]
