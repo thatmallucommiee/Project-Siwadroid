@@ -79,6 +79,32 @@ std::uint64_t fnv1a64(std::span<const std::uint8_t> bytes) {
     }
     return hash;
 }
+
+constexpr std::array<const char*, 5> kWantedOriginsResources{
+    "EGY_RUI_Block_Stone_02A",
+    "EGY_RUI_Block_Stone_02A_LOD0",
+    "EGY_RUI_Block_Stone_02A_LOD1",
+    "EGY_RUI_Block_Stone_02A_LOD2",
+    "EGY_RUI_Block_Stone_02A_LOD3"
+};
+
+bool cacheWantedOriginsEntry(void* context,
+                             const siwadroid::origins::ForgeV28Entry& entry) {
+    auto* archive = static_cast<ForgeArchive*>(context);
+    if (archive == nullptr) return false;
+    for (const char* wanted : kWantedOriginsResources) {
+        if (entry.name != wanted) continue;
+        const std::string key(wanted);
+        if (archive->selectedEntries.find(key) != archive->selectedEntries.end()) {
+            archive->selectedEntries.erase(key);
+            archive->duplicateEntries.insert(key);
+            continue;
+        }
+        if (archive->duplicateEntries.find(key) == archive->duplicateEntries.end())
+            archive->selectedEntries.emplace(key, entry);
+    }
+    return true;
+}
 } // namespace
 
 extern "C" JNIEXPORT void JNICALL
@@ -113,36 +139,15 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive(
         return JNI_FALSE;
     }
 
-    // Cache only the Origins asset names needed by this initial native decode path.
-    // Each archive's name/offset tables are walked once, not once per requested LOD.
-    constexpr std::array<const char*, 5> wantedNames{
-        "EGY_RUI_Block_Stone_02A",
-        "EGY_RUI_Block_Stone_02A_LOD0",
-        "EGY_RUI_Block_Stone_02A_LOD1",
-        "EGY_RUI_Block_Stone_02A_LOD2",
-        "EGY_RUI_Block_Stone_02A_LOD3"
-    };
-    for (std::uint32_t index = 0; index < archive->index.entryCount; ++index) {
-        siwadroid::origins::ForgeV28Entry entry{};
-        if (!siwadroid::origins::readOriginsForgeV28Entry(
-                archive->index, readArchiveAt, archive.get(), index, &entry, &error)) {
-            __android_log_print(ANDROID_LOG_WARN, kTag,
-                "Stopping name-table scan for %s at entry %u: %s",
-                archive->name.c_str(), index, error.c_str());
-            break;
-        }
-        for (const char* wanted : wantedNames) {
-            if (entry.name != wanted) continue;
-            const std::string key(wanted);
-            if (archive->selectedEntries.find(key) != archive->selectedEntries.end()) {
-                archive->selectedEntries.erase(key);
-                archive->duplicateEntries.insert(key);
-                continue;
-            }
-            if (archive->duplicateEntries.find(key) == archive->duplicateEntries.end()) {
-                archive->selectedEntries.emplace(key, entry);
-            }
-        }
+    // Scan entry tables in bounded windows. The callback retains only target resources,
+    // avoiding two random pread calls for every entry and another full scan per LOD.
+    if (!siwadroid::origins::visitOriginsForgeV28Entries(
+            archive->index, readArchiveAt, archive.get(),
+            cacheWantedOriginsEntry, archive.get(), &error)) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "Could not complete Forge name-table scan for %s: %s",
+            archive->name.c_str(), error.c_str());
+        return JNI_FALSE;
     }
     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Indexed Origins Forge v28 archive: %s entries=%u selected=%zu duplicate-names=%zu size=%llu",
