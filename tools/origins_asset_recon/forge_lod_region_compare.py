@@ -39,15 +39,28 @@ def equal_ranges(payloads: list[bytes]) -> list[dict[str, int]]:
     return result
 
 
-def find_name(data: bytes, expected: str, start: int) -> tuple[int, int]:
+def find_name(data: bytes, expected: str, marker_positions: list[int]) -> tuple[int, int, int]:
+    """Find the indexed name and anchor it to the nearest preceding marker.
+
+    Resource payloads can contain additional marker-like byte sequences after
+    the name. Assuming that the second marker is always the name-header marker
+    is therefore unsafe. We instead select the first exact name occurrence
+    that has at least one marker before it, then use the nearest such marker.
+    """
     needle = expected.encode("ascii")
-    pos = data.find(needle, start)
-    if pos < 0:
-        raise CompareError(f"resource name {expected!r} not found after marker")
-    end = pos + len(needle)
-    if end < len(data) and data[end] == 0:
-        end += 1
-    return pos, end
+    search_from = 0
+    while True:
+        pos = data.find(needle, search_from)
+        if pos < 0:
+            raise CompareError(f"resource name {expected!r} not found in indexed payload")
+        preceding = [marker for marker in marker_positions if marker < pos]
+        if preceding:
+            marker = preceding[-1]
+            end = pos + len(needle)
+            if end < len(data) and data[end] == 0:
+                end += 1
+            return marker, pos, end
+        search_from = pos + 1
 
 
 def compare_regions(archive: Path, index_path: Path,
@@ -68,10 +81,9 @@ def compare_regions(archive: Path, index_path: Path,
         if len(data) != entry["stored_size"]:
             raise CompareError(f"short read for {entry['name']!r}")
         markers = [i for i in range(len(data)) if data.startswith(MARKER, i)]
-        if len(markers) < 2:
-            raise CompareError(f"expected at least two markers in {entry['name']!r}")
-        marker = markers[1]
-        name_start, name_end = find_name(data, entry["name"], marker + len(MARKER))
+        if not markers:
+            raise CompareError(f"expected at least one marker in {entry['name']!r}")
+        marker, name_start, name_end = find_name(data, entry["name"], markers)
         region = data[marker:name_start]
         post = data[name_end:name_end + post_name_bytes]
         header_regions.append(region)
@@ -93,7 +105,7 @@ def compare_regions(archive: Path, index_path: Path,
         "schema": "siwadroid.origins-lod-region-compare.v1",
         "source_file": archive.name,
         "region_definitions": {
-            "marker_to_name": "second exact 8-byte marker, inclusive, to first byte of resource name, exclusive",
+            "marker_to_name": "nearest exact 8-byte marker preceding the indexed resource-name occurrence, inclusive, to the first byte of the name, exclusive",
             "post_name": "bytes immediately after resource name; includes one NUL terminator if present",
         },
         "resources": records,
