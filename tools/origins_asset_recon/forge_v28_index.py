@@ -48,7 +48,7 @@ def parse_forge_v28(path: Path) -> dict[str, Any]:
     file_size = path.stat().st_size
     with path.open("rb") as stream:
         header = read_exact_at(stream, 0, 64, file_size)
-        if header[:8] != b"scimitar\x00":
+        if header[:9] != b"scimitar\x00":
             raise ForgeFormatError("missing Scimitar signature")
 
         version = u32(header, 9)
