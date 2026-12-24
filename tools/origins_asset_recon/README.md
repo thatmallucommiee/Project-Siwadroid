@@ -91,3 +91,40 @@ The report includes exact offsets, lengths, hex bytes, and cross-resource
 byte-agreement ranges for both regions. It includes the name's NUL terminator
 in the post-name region when present. It does not assign meanings to fields or
 decode geometry. The post-name read is bounded to 4 KiB per resource.
+
+## Automated LOD-family discovery and batch comparison
+
+The index-only family scanner groups exact resource-name suffixes of the form
+`<family>_LOD<number>`. By default it selects families containing LOD0, LOD1,
+LOD2 and LOD3. It does not open archive payloads:
+
+```sh
+python tools/origins_asset_recon/forge_lod_family_scan.py \
+  "DataPC_ACE_Egypt.forge" \
+  --index-json "$HOME/siwadroid-egypt-forge-index.json" \
+  --required-lods 0,1,2,3 \
+  --output "$HOME/siwadroid-egypt-lod-families.json"
+```
+
+For a bounded cross-family comparison, use the batch comparator. This example
+compares up to 12 complete `BIO_` families, including the boulder family
+selected for the next independent validation:
+
+```sh
+python tools/origins_asset_recon/forge_lod_batch_compare.py \
+  "/path/to/Assassins Creed Origins/DataPC_ACE_Egypt.forge" \
+  --index-json "$HOME/siwadroid-egypt-forge-index.json" \
+  --family-prefix BIO_ \
+  --required-lods 0,1,2,3 \
+  --max-families 12 \
+  --post-name-bytes 256 \
+  --output "$HOME/siwadroid-bio-lod-batch-compare.json"
+```
+
+The scanner output is metadata-only. The batch comparator reads the selected
+indexed resource payloads to compare the second marker-to-name region and
+bounded post-name windows; it does not modify, extract, decompress, decrypt or
+decode them. Automatic grouping is based only on names and is not proof that
+members share topology or a common payload schema. Keep generated reports out
+of Git because they are derived from a commercial game archive and may expose
+local asset names.
