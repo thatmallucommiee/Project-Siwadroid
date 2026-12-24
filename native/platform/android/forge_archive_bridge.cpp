@@ -176,13 +176,13 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                 if (!siwadroid::origins::decodeOriginsV2Chunk(
                         resource, container, chunkIndex, &decoded, &error)) {
                     __android_log_print(ANDROID_LOG_WARN, kTag,
-                        "Origins Oodle chunk decode failed: wrapper=%zu chunk=%zu stored=%u decoded=%u: %s",
+                        "Origins chunk decode failed: wrapper=%zu chunk=%zu stored=%u decoded=%u: %s",
                         containerIndex, chunkIndex, chunk.storedSize, chunk.decodedSize, error.c_str());
                     continue;
                 }
                 const std::uint64_t hash = fnv1a64(decoded);
                 __android_log_print(ANDROID_LOG_INFO, kTag,
-                    "Origins Oodle chunk decoded: wrapper=%zu chunk=%zu bytes=%zu fnv1a64=%016llx",
+                    "Origins chunk decoded: wrapper=%zu chunk=%zu bytes=%zu fnv1a64=%016llx",
                     containerIndex, chunkIndex, decoded.size(),
                     static_cast<unsigned long long>(hash));
                 ++decodedCount;
