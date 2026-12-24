@@ -47,7 +47,8 @@ Matrix4 lookAt(float eyeX,float eyeY,float eyeZ,float targetX,float targetY,floa
         return std::array<float,3>{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
     };
     const auto forward=normalize(targetX-eyeX,targetY-eyeY,targetZ-eyeZ);
-    const auto side=normalize(cross(forward,{0.0F,1.0F,0.0F}));
+    const auto sideVector=cross(forward,{0.0F,1.0F,0.0F});
+    const auto side=normalize(sideVector[0],sideVector[1],sideVector[2]);
     const auto up=cross(side,forward);
     Matrix4 m{};
     m[0]=side[0]; m[1]=up[0]; m[2]=-forward[0];
