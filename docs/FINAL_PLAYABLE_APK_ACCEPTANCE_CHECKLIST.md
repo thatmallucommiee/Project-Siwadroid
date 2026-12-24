@@ -22,8 +22,8 @@ This is the release gate for any APK described as a complete, playable native po
 - [x] The native-target CI scan rejects named compatibility-runtime dependencies in the app and native source trees.
 - [x] Origins asset-reconnaissance Python tests run in CI.
 - [x] The POCO X7 screenshot supplied during development shows the software-drawn SiwaDroid diagnostic surface instead of the previous black display.
-- [~] Vulkan surface/device/swapchain clear-present code exists and compiles in CI; the active startup path currently displays the software diagnostic fallback, so Vulkan rendering is not accepted as device-verified.
-- [ ] A Vulkan 3D triangle, textured mesh, Origins asset renderer, character, or playable game loop has been demonstrated on the POCO X7.
+- [~] A shader-driven Vulkan triangle pipeline is implemented in source (render pass, image views, framebuffers, embedded SPIR-V and draw call); the current CI build is pending and no triangle screenshot from the POCO X7 exists yet.
+- [ ] A Vulkan triangle has been visibly demonstrated on the POCO X7, followed by a textured mesh and an Origins-derived asset renderer.
 
 **Baseline conclusion:** the current APK is a native diagnostic prototype, not a playable Origins port. The diagnostic screenshot proves the fallback surface can draw; it does not prove 3D rendering or game functionality.
 
