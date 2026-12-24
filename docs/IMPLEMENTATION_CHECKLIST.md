@@ -2,6 +2,15 @@
 
 This checklist tracks the native-only project on branch `native-android-port-architecture`. A checked source/CI item is not the same as device acceptance. Device acceptance requires evidence from the POCO X7 5G. The old alpha.5 compatibility APK remains legacy and does not satisfy native-port gates.
 
+## Architecture decision
+
+- [x] Select Option A: recreate required engine functionality in SiwaDroid's own C++20 native ARM64 engine.
+- [x] Exclude ahead-of-time translation/recompilation of the original x86-64 executable as the runtime strategy.
+- [x] Keep original game data as user-owned, read-only input for evidence-based asset research and conversion.
+- [x] Retain the prohibition on Wine, Box64, Winlator, Proton, FEX, QEMU, Windows compatibility layers and remote streaming.
+
+This is a clean-room engine implementation, not access to Ubisoft's AnvilNext source code. The choice supersedes the exploratory Option C discussion. It is an architectural commitment, not a release-date estimate.
+
 ## Product boundary
 
 - [x] Record the hard requirement: native ARM64 Android execution only.
