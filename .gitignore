@@ -24,3 +24,7 @@ keystore.properties
 # OS/editor
 .DS_Store
 Thumbs.db
+# Local inventory reports and Python test caches
+siwadroid-origins-inventory.json
+__pycache__/
+*.py[cod]
