@@ -161,7 +161,10 @@ public final class MainActivity extends GameActivity {
             }
 
             final int nativeCount = nativeGetIndexedArchiveCount();
-            final int decodedLodChunks = nativeProbeOriginsResource("EGY_RUI_Block_Stone_02A");
+            int decodedLodChunks = 0;
+            for (int lod = 0; lod <= 3; lod++) {
+                decodedLodChunks += nativeProbeOriginsResource("EGY_RUI_Block_Stone_02A_LOD" + lod);
+            }
             final String result = "Origins scan: " + archivesIndexed + " indexed / "
                 + archivesOpened + " Forge files; " + documentsVisited
                 + " documents visited" + (documentsVisited >= MAX_DOCUMENTS ? " (limit reached)" : "")
