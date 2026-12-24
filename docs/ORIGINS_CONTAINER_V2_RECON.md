@@ -13,7 +13,7 @@ The local `DataPC_ACE_Egypt.forge` index identifies four `EGY_RUI_Block_Stone_02
 
 All begin with `33 aa fb 57 99 fa 04 10`, version u16=2, codec-type byte `0x08`. Each resource contains two contiguous wrapper records. The first record has one raw-size-equals-stored-size block and terminates exactly at offset 75 (LOD0–LOD2) or 61 (LOD3). The second begins there and its declared stored block ends exactly at end-of-resource.
 
-The structurally matched v2 header is 8-byte marker, u16 version, u8 type, two u16 fields (named min/max in the public reference), then a u32 chunk-count candidate. Each v2 chunk-table entry is a u32 decoded size followed by u32 stored size; each stored block is preceded by four bytes recorded as a raw CRC-like field. The parser does not validate those four bytes.
+The observed v2 header is 8-byte marker, u16 version, u8 type, two u16 fields, then a u32 chunk count. Each 8-byte chunk-table row in these samples has the form `[raw byte][u24 LE decoded size][raw byte][u24 LE stored size]`. The two prefix bytes are preserved without assigning them semantics. Each stored block is preceded by four bytes recorded as a raw CRC-like field; the parser does not validate those four bytes.
 
 ## Codec hint
 
@@ -30,11 +30,10 @@ The user's installation inventory lists `oo2core_4_win64.dll` (883,712 bytes). T
 
 ## Still unknown
 
-No compressed block has been decoded, no checksum validated, and no mesh vertex/index format, coordinate system, texture reference or material binding has been established. The meanings of min/max fields are also unknown. The next gates are permitted ARM64 decompression, exact output-size verification, decoded fixture hashes, then clean-room geometry interpretation and on-device rendering.
+No compressed block has been decoded, no checksum validated, and no mesh vertex/index format, coordinate system, texture reference or material binding has been established. The meanings of the two header u16 fields and of each chunk table's prefix bytes are also unknown. The next gates are permitted ARM64 decompression, exact output-size verification, decoded fixture hashes, then clean-room geometry interpretation and on-device rendering.
 
 No game assets or payloads are stored in this repository.
 
-
 ## Native parser
 
-`native/assets/origins_v2_container.h/.cpp` implements the same bounded framing parser for runtime use. It returns per-wrapper and per-chunk metadata and offsets into caller-owned bytes. Synthetic native tests cover valid two-wrapper chains, codec hints, offset boundaries and malformed/truncated inputs. It does not perform Oodle decompression.
+`native/assets/origins_v2_container.h/.cpp` parses the observed v2 wrapper chain into bounded chunk metadata and offsets into the original input buffer. The chunk table parser uses the 24-bit size fields measured in the user-owned LOD samples; the opaque prefix bytes are retained. It never invokes Oodle or any other codec. CI includes synthetic wire-layout regression cases matching the observed LOD0 and LOD3 sizes and wrapper boundaries.
