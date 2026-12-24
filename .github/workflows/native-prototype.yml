@@ -42,7 +42,7 @@ jobs:
           gradle-version: "8.9"
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-      - name: Test Origins asset inventory tool
+      - name: Test Origins asset reconnaissance tools
         run: python -m unittest discover -s tools/origins_asset_recon/tests -v
       - name: Reject compatibility runtime dependencies in native target
         shell: bash
