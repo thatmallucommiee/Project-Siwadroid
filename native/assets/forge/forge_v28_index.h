@@ -21,6 +21,10 @@ struct ForgeV28Inspection {
     std::uint64_t dataBoundary{0};
     bool hasAceEgypt{false};
     ForgeEntry aceEgypt;
+    bool hasStoneMesh{false};
+    ForgeEntry stoneMesh;
+    bool hasStoneMeshLod0{false};
+    ForgeEntry stoneMeshLod0;
     std::vector<ForgeEntry> relevantEntries;
 };
 
