@@ -42,7 +42,9 @@ bool VulkanRenderer::createInstance() {
     appInfo.applicationVersion = VK_MAKE_VERSION(0, 1, 0);
     appInfo.pEngineName = "SiwaDroid Native Engine";
     appInfo.engineVersion = VK_MAKE_VERSION(0, 1, 0);
-    appInfo.apiVersion = VK_API_VERSION_1_1;
+    // The native prototype currently uses Vulkan 1.0 core functionality only.
+    // Keep this aligned with the Android manifest's Vulkan 1.0 minimum.
+    appInfo.apiVersion = VK_API_VERSION_1_0;
 
     const std::array<const char*, 2> extensions{
         VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME
