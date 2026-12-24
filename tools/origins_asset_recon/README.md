@@ -73,3 +73,21 @@ python -m unittest discover -s tools/origins_asset_recon/tests -v
 ```
 
 Keep generated inventory JSON and all commercial game files out of Git. The report can reveal local filenames and folder structure; inspect it before sharing publicly.
+
+## LOD region comparison
+
+After generating the full-payload LOD probe, compare the second marker-to-name
+region and a bounded byte window immediately after each resource name:
+
+```sh
+python tools/origins_asset_recon/forge_lod_region_compare.py \
+  "/path/to/Assassins Creed Origins/DataPC_ACE_Egypt.forge" \
+  --index-json "$HOME/siwadroid-egypt-forge-index.json" \
+  --post-name-bytes 256 \
+  --output "$HOME/siwadroid-lod-region-compare.json"
+```
+
+The report includes exact offsets, lengths, hex bytes, and cross-resource
+byte-agreement ranges for both regions. It includes the name's NUL terminator
+in the post-name region when present. It does not assign meanings to fields or
+decode geometry. The post-name read is bounded to 4 KiB per resource.
