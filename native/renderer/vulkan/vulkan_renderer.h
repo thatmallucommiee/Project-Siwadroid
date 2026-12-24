@@ -7,6 +7,7 @@
 #include <vulkan/vulkan.h>
 
 #include <cstdint>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,8 @@ private:
     void destroySwapchain();
     bool createGraphicsResources();
     void destroyGraphicsResources();
+    bool createDepthResources();
+    void destroyDepthResources();
 
     ANativeWindow* window_{nullptr};
     VkInstance instance_{VK_NULL_HANDLE};
@@ -83,6 +86,13 @@ private:
     VkPipeline graphicsPipeline_{VK_NULL_HANDLE};
     std::vector<VkImageView> swapchainImageViews_;
     std::vector<VkFramebuffer> framebuffers_;
+    VkImage depthImage_{VK_NULL_HANDLE};
+    VkDeviceMemory depthMemory_{VK_NULL_HANDLE};
+    VkImageView depthImageView_{VK_NULL_HANDLE};
+    VkFormat depthFormat_{VK_FORMAT_D32_SFLOAT};
+    std::chrono::steady_clock::time_point animationStart_{};
+    std::chrono::steady_clock::time_point metricsStart_{};
+    std::uint64_t metricsFrames_{0};
     VkCommandPool commandPool_{VK_NULL_HANDLE};
     VkCommandBuffer commandBuffer_{VK_NULL_HANDLE};
     VkSemaphore imageAvailable_{VK_NULL_HANDLE};
