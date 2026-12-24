@@ -42,15 +42,12 @@ The branch already contains an early Android/NDK/Vulkan prototype:
 - Early native renderer diagnostics.
 - Origins asset-reconnaissance tools and documentation.
 
-Known limitations at branch creation:
+Known limitations:
 
-- The existing native app scaffold is not yet a complete GameActivity-based game runtime.
 - The renderer is not a complete scene renderer; no verified textured Origins mesh path exists.
 - No Origins gameplay systems have been implemented.
 - Mali-G615 on the reference phone has not yet passed a complete on-device acceptance test.
 - The existing compatibility-engine APK is a separate legacy experiment and is not part of the native execution path.
-
-The first engineering action is to audit the current source and CI state rather than assume the prototype is production-ready.
 
 ## Investigation work packages
 
@@ -63,9 +60,14 @@ The first engineering action is to audit the current source and CI state rather 
 - Record graphics API calls and determine whether Vulkan is called directly by ARM64 code or reached through another layer.
 - Identify the actual game-data interface and whether data is transformed offline or loaded directly.
 - Separate developer claims from independently reproducible observations.
-- Do not publish proprietary game binaries, private keys, personal data, or copyrighted assets.
 
-**Exit:** a reproducible technical report with evidence references, confidence labels, and unresolved questions. No architecture claim is accepted solely from marketing language or APK size.
+**Initial result:** The user-supplied APK was statically inspected. It identifies as `com.thegwchr.fuzzy` version `1.61.1`, ARM64-only. `libgtav.so` is an AArch64 native game engine library linked to `libfzvulkan.so`. The latter dynamically resolves Vulkan entry points from a system or custom driver library and references Adreno tooling. Hook libraries provide file-redirection and GSL allocator integration. The APK includes a launcher and game-data import/download workflow; it does not include a full game-data installation.
+
+**Input SHA-256:** `faadd113ff4eeb51ed983ccb680c9426e51f426902ac9474020467b9b7c5cffa`
+
+**Report:** `docs/FUZZY_APK_STATIC_ANALYSIS_1.61.1.md`
+
+**Remaining B0 work:** APK provenance/signature verification against a developer-published reference, driver-selection flow tracing, pipeline-seed format identification, and runtime tracing in an isolated environment. The APK was not executed.
 
 ### B1 — SiwaDroid native baseline audit
 
@@ -76,7 +78,9 @@ The first engineering action is to audit the current source and CI state rather 
 - Confirm the APK contains only the intended ARM64 native components for this experimental build.
 - Add a dependency/package audit that rejects accidental compatibility-runtime dependencies from the native variant.
 
-**Exit:** clean reproducible ARM64 build and a testable native startup path. Device validation remains a separate gate.
+**Current result:** CI built and verified the ARM64 debug APK successfully on GitHub Actions. The run uploaded artifact `SiwaDroid-Native-Prototype-arm64`. This is a CI build result, not a POCO X7 runtime result.
+
+**Audit report:** `docs/TRACK_B_BASELINE_AUDIT.md`
 
 ### B2 — Native platform and Mali Vulkan validation
 
@@ -133,11 +137,14 @@ These are SiwaDroid design decisions, not claims about Fuzzy's internal implemen
 
 - [x] Create isolated Track B branch.
 - [x] Preserve the existing native architecture prototype as the branch base.
-- [ ] Record exact Fuzzy APK version, provenance, and hash.
-- [ ] Complete APK/ELF dependency inventory.
-- [ ] Establish verified/reported/hypothesis evidence table.
-- [ ] Audit existing SiwaDroid native source and CI.
-- [ ] Build the baseline APK from a clean checkout.
+- [x] Inspect user-supplied Fuzzy APK metadata and record SHA-256.
+- [x] Complete initial APK/ELF dependency inventory.
+- [x] Record initial verified/reported/hypothesis distinctions in the reconnaissance report.
+- [x] Audit existing SiwaDroid native source and CI.
+- [x] Build baseline ARM64 debug APK in GitHub Actions.
+- [x] Verify APK payload contains the intended ARM64 native library and no compatibility-runtime payload.
+- [ ] Independently verify Fuzzy APK provenance/signature.
+- [ ] Trace Fuzzy driver selection and Vulkan dispatch behavior at runtime.
 - [ ] Validate Vulkan startup on the POCO X7.
 - [ ] Render triangle and textured test mesh on Mali-G615.
 - [ ] Prove one Origins-derived asset path.
