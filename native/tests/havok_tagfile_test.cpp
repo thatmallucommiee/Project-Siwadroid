@@ -36,6 +36,10 @@ void packed(std::vector<std::uint8_t>& out, std::uint64_t value) {
     } else if (value <= 0x3fffU) {
         out.push_back(static_cast<std::uint8_t>(0x80U | (value >> 8U)));
         out.push_back(static_cast<std::uint8_t>(value));
+    } else if (value <= 0x1fffffU) {
+        out.push_back(static_cast<std::uint8_t>(0xc0U | (value >> 16U)));
+        out.push_back(static_cast<std::uint8_t>(value >> 8U));
+        out.push_back(static_cast<std::uint8_t>(value));
     } else {
         std::cerr << "test packed integer is too large\n";
         std::abort();
