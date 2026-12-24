@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import string
 import sys
 from pathlib import Path
 from typing import Any
@@ -30,8 +29,8 @@ SIGNATURES: tuple[tuple[bytes, str], ...] = (
     (b"\xabKTX 20\xbb\r\n\x1a\n", "ktx2-texture"),
     (b"RIFF", "riff-container"),
     (b"OggS", "ogg-container"),
-    (b"FSB5", "wwise-fsb5-bank"),
-    (b"AKPK", "wwise-soundbank-package"),
+    (b"FSB5", "fmod-fsb5-bank"),
+    (b"AKPK", "akpk-container"),
     (b"\x28\xb5\x2f\xfd", "zstandard-frame"),
     (b"\x1f\x8b", "gzip-stream"),
     (b"PK\x03\x04", "zip-local-file"),
@@ -91,6 +90,10 @@ def _load_index_report(index_json: Path, forge_path: Path) -> dict[str, Any]:
             f"archive size mismatch: index reports {reported_size}, actual size is {actual_size}"
         )
 
+    version = _as_nonnegative_int(report.get("version"), "version")
+    if version != 28:
+        raise ResourceInspectError(f"index report version is {version}; expected 28")
+
     entries = report.get("entries")
     if not isinstance(entries, list):
         raise ResourceInspectError("index JSON has no valid entries list")
@@ -108,6 +111,7 @@ def inspect_resource(
     """Read a bounded prefix from exactly one indexed resource."""
     if (entry_index is None) == (name is None):
         raise ResourceInspectError("select exactly one resource using --entry-index or --name")
+    preview_bytes = _as_nonnegative_int(preview_bytes, "preview_bytes")
     if not 1 <= preview_bytes <= MAX_PREVIEW_BYTES:
         raise ResourceInspectError(
             f"preview size must be between 1 and {MAX_PREVIEW_BYTES} bytes"
@@ -158,8 +162,7 @@ def inspect_resource(
             f"short read: requested {read_length} bytes, received {len(preview)}"
         )
 
-    printable = set(bytes(string.printable, "ascii"))
-    printable_count = sum(byte in printable for byte in preview)
+    printable_count = sum(32 <= byte <= 126 for byte in preview)
     return {
         "schema": "siwadroid.origins-forge-resource-preview.v1",
         "source_file": forge_path.name,
