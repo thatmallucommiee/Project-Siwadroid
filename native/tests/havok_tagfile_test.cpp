@@ -70,7 +70,7 @@ std::vector<std::uint8_t> makeTagfile() {
 
     const std::vector<std::uint8_t> typeStrings{
         0,'R','o','o','t',0,'i','n','t','3','2',0,
-        'h','k','A','r','r','a','y',0,'t','V','e','r','t','e','x',0,
+        'h','k','A','r','r','a','y',0,'t',0,
         'V','e','r','t','e','x',0,'f','l','o','a','t','3','2',0
     };
     const std::vector<std::uint8_t> fieldStrings{
@@ -83,9 +83,9 @@ std::vector<std::uint8_t> makeTagfile() {
     packed(typeNames,1); packed(typeNames,0); // Root
     packed(typeNames,2); packed(typeNames,0); // int32
     packed(typeNames,3); packed(typeNames,1); // hkArray<T>
-    packed(typeNames,6); packed(typeNames,4); // T=Vertex
-    packed(typeNames,4); packed(typeNames,0); // Vertex
-    packed(typeNames,5); packed(typeNames,0); // float32
+    packed(typeNames,4); packed(typeNames,4); // T=Vertex
+    packed(typeNames,5); packed(typeNames,0); // Vertex
+    packed(typeNames,6); packed(typeNames,0); // float32
 
     std::vector<std::uint8_t> typeBodies;
     packed(typeBodies,1); // Root
