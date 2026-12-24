@@ -65,6 +65,7 @@ add_custom_target(siwadroid_shaders DEPENDS ${SHADER_HEADER})
 
 add_library(siwadroid_native SHARED
     assets/origins_forge_v28_index.cpp
+    platform/android/forge_archive_bridge.cpp
     assets/origins_v2_container.cpp
     assets/origins_v2_decode.cpp
     platform/android/android_main.cpp
