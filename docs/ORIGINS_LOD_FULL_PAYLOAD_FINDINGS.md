@@ -265,3 +265,26 @@ python tools/origins_asset_recon/forge_lod_region_compare.py \
 The third-family result will test whether the observed marker-to-name
 relationship extends beyond the two stone-block families. The comparator
 remains read-only and does not decode or assign meanings to payload fields.
+
+## Automated LOD-family discovery results
+
+A metadata-only scan was run against the supplied 77,823-entry Egypt Forge
+v28 index using exact names ending in `_LOD<number>`, requiring LOD0 through
+LOD3. It found 2,350 candidate name groups across the index. Restricting the
+prefix to `BIO_` found 249 candidate groups. These are name-derived
+candidates, not a verified count of distinct meshes or shared-topology assets.
+
+The selected `BIO_Boulder_MED_Climb_03` family ranked ninth in the
+alphabetically ordered BIO candidate set and is included in the first 12
+families of the documented batch-comparison command. Those 12 families
+represent 48 indexed LOD payloads and approximately 1.97 MB of stored data
+according to the index. The batch tool will read these payloads, compare their
+marker/name and post-name regions, and leave the archive unchanged.
+
+The scanner and batch comparator are implemented in
+`tools/origins_asset_recon/forge_lod_family_scan.py` and
+`tools/origins_asset_recon/forge_lod_batch_compare.py`. Unit tests cover
+four-LOD family discovery, prefix filtering, and batch comparison using
+synthetic fixture payloads. The scanner does not read payload bytes; the batch
+comparator does. No proprietary archive or derived payload report is stored in
+the repository.
