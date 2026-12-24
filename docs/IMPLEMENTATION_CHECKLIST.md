@@ -1,3 +1,5 @@
+> **Final APK release gate:** use [FINAL_PLAYABLE_APK_ACCEPTANCE_CHECKLIST.md](FINAL_PLAYABLE_APK_ACCEPTANCE_CHECKLIST.md). A final playable release cannot be declared until every gate in that document is passed with evidence on the POCO X7. The current diagnostic prototype does not meet that bar.
+
 # SiwaDroid native Android port checklist
 
 This checklist tracks the native-only project on branch `native-android-port-architecture`. A checked source/CI item is not the same as device acceptance. Device acceptance requires evidence from the POCO X7 5G. The old alpha.5 compatibility APK remains legacy and does not satisfy native-port gates.
