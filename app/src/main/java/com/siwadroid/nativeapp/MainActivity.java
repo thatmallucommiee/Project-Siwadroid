@@ -102,7 +102,7 @@ public final class MainActivity extends GameActivity {
             try {
                 rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
             } catch (RuntimeException error) {
-                showScanResult("Cannot open the selected game folder: " + error.getMessage());
+                showScanResult("Cannot open the selected game folder: " + error.getMessage(), nativeGetProbeReport());
                 return;
             }
             pending.add(new DirectoryNode(rootDocumentId, 0));
@@ -182,8 +182,8 @@ public final class MainActivity extends GameActivity {
 
     private void showScanResult(String message, String report) {
         final String safeReport = report == null || report.isEmpty()
-            ? "No native Origins report was produced.\\n" + message
-            : report + "\\n\\n" + message;
+            ? "No native Origins report was produced.\n" + message
+            : report + "\n\n" + message;
         runOnUiThread(() -> {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();
             final TextView reportView = new TextView(this);
