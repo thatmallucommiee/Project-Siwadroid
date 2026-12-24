@@ -45,7 +45,15 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Install Android SDK components
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          NDK_ROOT="$ANDROID_HOME/ndk/27.2.12479018"
+          GLSLC="$(find "$NDK_ROOT/shader-tools" -type f -name glslc -print -quit)"
+          test -n "$GLSLC"
+          echo "$(dirname "$GLSLC")" >> "$GITHUB_PATH"
+          "$GLSLC" --version
       - name: Test Origins asset reconnaissance tools
         run: python -m unittest discover -s tools/origins_asset_recon/tests -v
       - name: Reject compatibility runtime dependencies in native target
