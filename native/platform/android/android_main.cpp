@@ -34,12 +34,35 @@ void handleCommand(android_app* app, const std::int32_t command) {
                 } else {
                     const auto& d = renderer->deviceReport();
                     __android_log_print(ANDROID_LOG_INFO, kTag,
-                        "Vulkan device: %s API %u.%u.%u vendor=%04x device=%04x",
+                        "Vulkan device: %s API %u.%u.%u type=%u driver=%u vendor=%04x device=%04x",
                         d.deviceName.c_str(),
                         VK_VERSION_MAJOR(d.apiVersion),
                         VK_VERSION_MINOR(d.apiVersion),
                         VK_VERSION_PATCH(d.apiVersion),
-                        d.vendorId, d.deviceId);
+                        d.deviceType, d.driverVersion, d.vendorId, d.deviceId);
+                    __android_log_print(ANDROID_LOG_INFO, kTag,
+                        "Vulkan limits: maxImage2D=%u uniformRange=%u storageRange=%u maxAllocations=%u descriptorSets=%u localHeapMiB=%llu heaps=%u types=%u",
+                        d.maxImageDimension2D, d.maxUniformBufferRange,
+                        d.maxStorageBufferRange, d.maxMemoryAllocationCount,
+                        d.maxBoundDescriptorSets,
+                        static_cast<unsigned long long>(d.deviceLocalHeapBytes / (1024ULL * 1024ULL)),
+                        d.memoryHeapCount, d.memoryTypeCount);
+                    __android_log_print(ANDROID_LOG_INFO, kTag,
+                        "Vulkan queue: family=%u count=%u flags=0x%08x deviceExtensions=%u swapchain=%u",
+                        d.graphicsQueueFamily, d.graphicsQueueCount,
+                        d.graphicsQueueFlags, d.deviceExtensionCount,
+                        d.swapchainExtension ? 1U : 0U);
+                    __android_log_print(ANDROID_LOG_INFO, kTag,
+                        "Vulkan optional features available (not enabled): geometryShader=%u tessellationShader=%u sparseBinding=%u samplerAnisotropy=%u",
+                        d.geometryShaderAvailable ? 1U : 0U,
+                        d.tessellationShaderAvailable ? 1U : 0U,
+                        d.sparseBindingAvailable ? 1U : 0U,
+                        d.samplerAnisotropyAvailable ? 1U : 0U);
+                    __android_log_print(ANDROID_LOG_INFO, kTag,
+                        "Vulkan surface: images=%u..%u (max=0 means unlimited) extent=%ux%u..%ux%u formats=%u",
+                        d.surfaceMinImageCount, d.surfaceMaxImageCount,
+                        d.surfaceMinWidth, d.surfaceMinHeight,
+                        d.surfaceMaxWidth, d.surfaceMaxHeight, d.surfaceFormatCount);
                     state->renderer = std::move(renderer);
                 }
             }
