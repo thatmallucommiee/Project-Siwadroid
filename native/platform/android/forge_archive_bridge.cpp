@@ -296,18 +296,28 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                             objectType.name.find("Geometry") != std::string::npos ||
                             objectType.name.find("hknp") != std::string::npos;
                         if (!geometryClass || !arrayTypesLogged.insert(item.typeIndex).second) continue;
-                        for (const auto& field : objectType.fields) {
-                            siwadroid::havok::TagfileArrayRef array{};
-                            if (!siwadroid::havok::readTagfileArrayField(
-                                    layout, decoded, static_cast<std::uint32_t>(itemIndex),
-                                    field.name, &array, &tagfileError)) {
-                                continue;
+                        std::unordered_set<std::string> inspectedFields;
+                        std::uint32_t declaringType = item.typeIndex;
+                        for (std::size_t depth = 0; depth < layout.types.size() &&
+                             declaringType != 0 && declaringType < layout.types.size(); ++depth) {
+                            const auto& declaringClass = layout.types[declaringType];
+                            for (const auto& field : declaringClass.fields) {
+                                if (!inspectedFields.insert(field.name).second) continue;
+                                siwadroid::havok::TagfileArrayRef array{};
+                                if (!siwadroid::havok::readTagfileArrayField(
+                                        layout, decoded, static_cast<std::uint32_t>(itemIndex),
+                                        field.name, &array, &tagfileError)) {
+                                    continue;
+                                }
+                                if (array.elementTypeIndex >= layout.types.size()) continue;
+                                const auto& elementType = layout.types[array.elementTypeIndex];
+                                __android_log_print(ANDROID_LOG_INFO, kTag,
+                                    "Havok geometry array: class=%s field=%s declared-by=%s count=%u element=%s item=%u",
+                                    objectType.name.c_str(), field.name.c_str(),
+                                    declaringClass.name.c_str(), array.count,
+                                    elementType.name.c_str(), array.itemIndex);
                             }
-                            const auto& elementType = layout.types[array.elementTypeIndex];
-                            __android_log_print(ANDROID_LOG_INFO, kTag,
-                                "Havok geometry array: class=%s field=%s count=%u element=%s item=%u",
-                                objectType.name.c_str(), field.name.c_str(), array.count,
-                                elementType.name.c_str(), array.itemIndex);
+                            declaringType = declaringClass.parent;
                         }
                     }
                 } else {
