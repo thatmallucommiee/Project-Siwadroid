@@ -65,6 +65,17 @@ jobs:
             -o /tmp/siwadroid-third-person-tests
           /tmp/siwadroid-third-person-tests
 
+      - name: Build and run native touch-control tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \
+            -I native \
+            native/gameplay/touch_controls.cpp \
+            native/tests/touch_controls_test.cpp \
+            -o /tmp/siwadroid-touch-controls-tests
+          /tmp/siwadroid-touch-controls-tests
+
       - name: Build and run native Forge v28 parser tests
         shell: bash
         run: |
