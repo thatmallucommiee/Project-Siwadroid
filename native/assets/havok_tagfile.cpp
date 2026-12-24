@@ -281,13 +281,24 @@ bool parseTypeTable(const SectionView& typeSection,std::vector<TagfileType>* out
     }
     for(std::uint32_t i=1;i<typeCount;++i) {
         const auto& t=(*out)[i];
-        if(t.parent>=typeCount||t.subtype>=typeCount&&t.hasSubtype)
+        if(t.parent>=typeCount||(t.hasSubtype&&t.subtype>=typeCount))
             return fail(error,"Havok type parent or subtype index is out of bounds");
         for(const auto& field:t.fields)
             if(field.typeIndex==0||field.typeIndex>=typeCount)
                 return fail(error,"Havok field type index is out of bounds");
     }
     return true;
+}
+bool inheritedTypeSize(const std::vector<TagfileType>& types,std::uint32_t index,
+                       std::uint32_t* size) {
+    if(!size||index==0||index>=types.size()) return false;
+    for(std::size_t depth=0;depth<types.size();++depth) {
+        const auto& type=types[index];
+        if(type.hasSize) { *size=type.size; return true; }
+        if(type.parent==0||type.parent>=types.size()) return false;
+        index=type.parent;
+    }
+    return false;
 }
 bool parseItems(const SectionView& indexSection,const SectionView& dataSection,
                 const std::vector<TagfileType>& types,std::vector<TagfileItem>* out,
@@ -316,9 +327,10 @@ bool parseItems(const SectionView& indexSection,const SectionView& dataSection,
             return fail(error,"Havok ITEM kind/type is unsupported");
         }
         if(i>0) {
-            const auto& t=types[typeIndex];
-            if(!t.hasSize) return fail(error,"Havok ITEM type has no serialized size");
-            const std::uint64_t extent=static_cast<std::uint64_t>(t.size)*elements;
+            std::uint32_t stride=0;
+            if(!inheritedTypeSize(types,typeIndex,&stride))
+                return fail(error,"Havok ITEM type has no serialized size");
+            const std::uint64_t extent=static_cast<std::uint64_t>(stride)*elements;
             if(offset>dataSection.payload.size()||extent>dataSection.payload.size()-offset)
                 return fail(error,"Havok ITEM range exceeds DATA");
         }
