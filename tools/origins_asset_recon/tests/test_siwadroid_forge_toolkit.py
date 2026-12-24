@@ -44,7 +44,7 @@ class StandaloneForgeToolkitTests(unittest.TestCase):
             self.assertEqual(len(records), 4)
             self.assertEqual(records[0]["embedded_name"], "TESTMesh_LOD0")
             self.assertEqual(records[0]["marker_to_name_length"], len(toolkit.CUSTOM_PREFIX) + 4)
-            self.assertEqual(bytes.fromhex(records[0]["post_name_hex"]), b"POST" + bytes([0]) + bytes([0])[:0])
+            self.assertEqual(bytes.fromhex(records[0]["post_name_hex"]), b"POST" + toolkit.CUSTOM_PREFIX[:4])
 
     def test_standalone_rejects_missing_second_marker(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -52,7 +52,7 @@ class StandaloneForgeToolkitTests(unittest.TestCase):
             index = toolkit.read_index(index_path, archive)
             data = bytearray(archive.read_bytes())
             entry = index["entries"][0]
-            marker_offset = entry["offset"] + len(toolkit.CUSTOM_PREFIX) + 4 + len(b"TESTMesh_LOD0") + 1
+            marker_offset = entry["offset"] + len(toolkit.CUSTOM_PREFIX) + 4 + len(b"TESTMesh_LOD0") + 1 + len(b"POST")
             data[marker_offset:marker_offset + len(toolkit.CUSTOM_PREFIX)] = b"X" * len(toolkit.CUSTOM_PREFIX)
             archive.write_bytes(data)
             index["file_size"] = len(data)
