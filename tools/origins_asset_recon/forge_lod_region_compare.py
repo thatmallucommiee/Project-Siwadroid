@@ -7,6 +7,7 @@ semantics, decompress, decrypt, extract, or decode geometry.
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import re
 import sys
@@ -59,7 +60,26 @@ def find_name(data: bytes, expected: str, marker_positions: list[int]) -> tuple[
             if end < len(data) and data[end] == 0:
                 end += 1
             return marker, pos, end, embedded
-    raise CompareError(f"resource name {expected!r} (underscore-normalized) not found in indexed payload")
+    # Do not silently accept fuzzy aliases: report nearby identifiers so the
+    # archive/index naming discrepancy can be inspected before changing matching.
+    candidates = []
+    for match in re.finditer(rb"[A-Za-z0-9_]+", data):
+        embedded = match.group(0).decode("ascii")
+        key = embedded.replace("_", "")
+        score = difflib.SequenceMatcher(None, expected_key, key).ratio()
+        if score >= 0.55:
+            candidates.append((score, match.start(), match.end(), embedded))
+    candidates.sort(key=lambda item: (-item[0], item[1]))
+    details = [
+        f"{name!r}@0x{start:X} (similarity={score:.2f}, preceding_markers="
+        f"{sum(1 for marker in marker_positions if marker < start)})"
+        for score, start, _end, name in candidates[:8]
+    ]
+    suffix = "; nearby identifiers: " + ", ".join(details) if details else "; no nearby ASCII identifier candidates"
+    raise CompareError(
+        f"resource name {expected!r} (underscore-normalized) not found in indexed payload"
+        f"{suffix}"
+    )
 
 
 def compare_regions(archive: Path, index_path: Path,
