@@ -42,7 +42,8 @@ add_library(siwadroid_native SHARED
     renderer/vulkan/vulkan_renderer.cpp
 )
 
-add_dependencies(siwadroid_native siwadroid_shaders)\ntarget_include_directories(siwadroid_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${GENERATED_DIR})
+add_dependencies(siwadroid_native siwadroid_shaders)
+target_include_directories(siwadroid_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${GENERATED_DIR})
 target_compile_options(siwadroid_native PRIVATE -Wall -Wextra -Wpedantic -Werror -Wno-missing-field-initializers)
 
 # GameActivity's JNI entry points live in the Prefab static archive. The native
