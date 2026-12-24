@@ -13,6 +13,7 @@
 #include <mutex>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <unistd.h>
 #include <vector>
 
@@ -213,6 +214,22 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                             "Havok root field: %s offset=%u type=%s format=0x%llx",
                             field.name.c_str(), field.offset, fieldType.name.c_str(),
                             static_cast<unsigned long long>(fieldType.format));
+                    }
+                    std::unordered_map<std::string, std::uint32_t> classCounts;
+                    for (std::size_t itemIndex = 1; itemIndex < layout.items.size(); ++itemIndex) {
+                        const auto& item = layout.items[itemIndex];
+                        if (item.kind != 0x10U || item.typeIndex >= layout.types.size()) continue;
+                        ++classCounts[layout.types[item.typeIndex].name];
+                    }
+                    for (const auto& [className, count] : classCounts) {
+                        if (className.find("Mesh") != std::string::npos ||
+                            className.find("Geometry") != std::string::npos ||
+                            className.find("RootLevel") != std::string::npos ||
+                            className.find("hknp") != std::string::npos) {
+                            __android_log_print(ANDROID_LOG_INFO, kTag,
+                                "Havok geometry class: %s objects=%u",
+                                className.c_str(), count);
+                        }
                     }
                 } else {
                     __android_log_print(ANDROID_LOG_INFO, kTag,
