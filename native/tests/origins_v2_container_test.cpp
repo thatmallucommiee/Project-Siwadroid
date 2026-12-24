@@ -53,9 +53,62 @@ bool expect(bool condition, const char* message) {
     return true;
 }
 
+bool testObservedSample(
+    const char* name,
+    std::uint32_t firstRawSize,
+    std::uint32_t secondDecodedSize,
+    std::uint32_t secondStoredSize,
+    std::size_t expectedSecondOffset,
+    std::size_t expectedTotalSize
+) {
+    std::vector<std::uint8_t> bytes;
+    appendContainer(bytes, 8U, firstRawSize,
+                    std::vector<std::uint8_t>(firstRawSize, 0x41U));
+    const std::size_t secondOffset = bytes.size();
+    appendContainer(bytes, 8U, secondDecodedSize,
+                    std::vector<std::uint8_t>(secondStoredSize, 0x5aU));
+
+    std::vector<ContainerRecord> containers;
+    std::string error;
+    if (!parseOriginsV2Resource(bytes, &containers, &error)) {
+        std::cerr << "FAIL: " << name << " sample framing: " << error << '\n';
+        return false;
+    }
+    const std::string label(name);
+    if (!expect(containers.size() == 2U, (label + " wrapper count").c_str())) return false;
+    if (!expect(secondOffset == expectedSecondOffset,
+                (label + " first wrapper boundary").c_str())) return false;
+    if (!expect(containers[0].endOffset == expectedSecondOffset,
+                (label + " parsed first wrapper boundary").c_str())) return false;
+    if (!expect(containers[0].chunks[0].decodedSize == firstRawSize &&
+                containers[0].chunks[0].storedSize == firstRawSize,
+                (label + " first raw block sizes").c_str())) return false;
+    if (!expect(containers[1].headerOffset == expectedSecondOffset,
+                (label + " second wrapper offset").c_str())) return false;
+    if (!expect(containers[1].chunks[0].decodedSize == secondDecodedSize &&
+                containers[1].chunks[0].storedSize == secondStoredSize,
+                (label + " second chunk sizes").c_str())) return false;
+    if (!expect(containers[1].chunks[0].dataOffset == expectedSecondOffset + 31U,
+                (label + " second chunk payload offset").c_str())) return false;
+    if (!expect(containers[1].endOffset == expectedTotalSize &&
+                bytes.size() == expectedTotalSize,
+                (label + " exact total resource size").c_str())) return false;
+    return true;
+}
+
+bool testObservedLodSamples() {
+    // These size/boundary tuples are taken from the user's four LOD payload probes.
+    return testObservedSample("LOD0", 44U, 54'927U, 35'549U, 75U, 35'655U) &&
+           testObservedSample("LOD1", 44U, 35'827U, 24'011U, 75U, 24'117U) &&
+           testObservedSample("LOD2", 44U, 21'107U, 14'318U, 75U, 14'424U) &&
+           testObservedSample("LOD3", 30U, 3'832U, 2'665U, 61U, 2'757U);
+}
+
 } // namespace
 
 int main() {
+    if (!testObservedLodSamples()) return 1;
+
     std::vector<std::uint8_t> bytes;
     appendContainer(bytes, 8U, 44U, std::vector<std::uint8_t>(44U, 0x41U));
     const std::size_t secondOffset = bytes.size();
