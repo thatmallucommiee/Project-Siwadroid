@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstring>
 #include <chrono>
+#include <cmath>
 #include <android/log.h>
 #include <vector>
 
