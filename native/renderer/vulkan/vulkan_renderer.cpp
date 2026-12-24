@@ -461,6 +461,7 @@ bool VulkanRenderer::createGraphicsResources() {
         return false;
     }
 
+    swapchainImageViews_.reserve(swapchainImages_.size());
     framebuffers_.reserve(swapchainImages_.size());
     for (VkImage image : swapchainImages_) {
         VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
@@ -485,11 +486,12 @@ bool VulkanRenderer::createGraphicsResources() {
         fbInfo.layers = 1;
         VkFramebuffer framebuffer = VK_NULL_HANDLE;
         result = vkCreateFramebuffer(device_, &fbInfo, nullptr, &framebuffer);
-        vkDestroyImageView(device_, view, nullptr);
         if (result != VK_SUCCESS) {
+            vkDestroyImageView(device_, view, nullptr);
             lastError_ = "Framebuffer creation failed: " + std::to_string(result);
             return false;
         }
+        swapchainImageViews_.push_back(view);
         framebuffers_.push_back(framebuffer);
     }
     return true;
@@ -501,6 +503,10 @@ void VulkanRenderer::destroyGraphicsResources() {
         if (framebuffer != VK_NULL_HANDLE) vkDestroyFramebuffer(device_, framebuffer, nullptr);
     }
     framebuffers_.clear();
+    for (VkImageView view : swapchainImageViews_) {
+        if (view != VK_NULL_HANDLE) vkDestroyImageView(device_, view, nullptr);
+    }
+    swapchainImageViews_.clear();
     if (graphicsPipeline_ != VK_NULL_HANDLE) vkDestroyPipeline(device_, graphicsPipeline_, nullptr);
     if (pipelineLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, pipelineLayout_, nullptr);
     if (renderPass_ != VK_NULL_HANDLE) vkDestroyRenderPass(device_, renderPass_, nullptr);
