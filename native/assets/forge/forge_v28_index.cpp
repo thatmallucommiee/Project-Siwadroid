@@ -232,6 +232,14 @@ bool inspectForgeV28(const int fd, const std::uint64_t fileSize,
             result->hasAceEgypt = true;
             result->aceEgypt = {index, resourceId, resourceOffset,
                                 storedSize, metadataField40, name};
+        } else if (name == "EGY_RUI_Block_Stone_02A") {
+            result->hasStoneMesh = true;
+            result->stoneMesh = {index, resourceId, resourceOffset,
+                                 storedSize, metadataField40, name};
+        } else if (name == "EGY_RUI_Block_Stone_02A_LOD0") {
+            result->hasStoneMeshLod0 = true;
+            result->stoneMeshLod0 = {index, resourceId, resourceOffset,
+                                     storedSize, metadataField40, name};
         }
         if (result->relevantEntries.size() < kMaximumRelevantEntries &&
             isRelevantName(name)) {
