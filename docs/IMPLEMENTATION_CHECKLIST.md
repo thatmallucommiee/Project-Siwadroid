@@ -54,7 +54,8 @@ This is a clean-room engine implementation, not access to Ubisoft's AnvilNext so
 - [ ] Install and launch on the POCO X7.
 - [ ] Verify Mali-G615 device selection and Vulkan clear presentation on device.
 - [ ] Handle pause/resume and surface recreation reliably on device.
-- [ ] Implement swapchain recreation for out-of-date/suboptimal states.
+- [x] Implement swapchain recreation for out-of-date/suboptimal states in source.
+- [ ] Validate swapchain recreation and presentation synchronization on the POCO X7/Mali-G615.
 - [ ] Render a triangle with a shader pipeline.
 - [ ] Add depth-tested and textured-mesh rendering.
 - [ ] Add frame-time/CPU/memory instrumentation.
