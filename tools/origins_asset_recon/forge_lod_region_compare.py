@@ -50,10 +50,33 @@ def find_name(data: bytes, expected: str, marker_positions: list[int]) -> tuple[
     """
     expected_key = expected.replace("_", "")
     for match in re.finditer(rb"[A-Za-z0-9_]+", data):
-        embedded = match.group(0).decode("ascii")
-        if embedded.replace("_", "") != expected_key:
+        embedded_run = match.group(0).decode("ascii")
+        normalized_run = embedded_run.replace("_", "")
+        if not normalized_run.endswith(expected_key):
+            continue
+        # Some payloads concatenate a short header token directly to the
+        # resource identifier (the test fixture uses HEAD + TESTMesh_LOD0).
+        # Match only an exact normalized suffix; never fuzzy-match the name.
+        suffix_chars = len(expected_key)
+        normalized_prefix = normalized_run[:-suffix_chars]
+        if normalized_prefix and not re.fullmatch(r"[A-Z]+", normalized_prefix):
             continue
         pos, end = match.span()
+        if normalized_prefix:
+            # Locate the suffix in the original run while accounting for
+            # underscores in the embedded identifier.
+            consumed = 0
+            suffix_start = pos
+            for index, char in enumerate(embedded_run):
+                if char != "_":
+                    consumed += 1
+                if consumed > len(normalized_prefix):
+                    suffix_start = pos + index
+                    break
+        else:
+            suffix_start = pos
+        pos = suffix_start
+        embedded = data[pos:end].decode("ascii")
         preceding = [marker for marker in marker_positions if marker < pos]
         if preceding:
             marker = preceding[-1]
@@ -100,8 +123,8 @@ def compare_regions(archive: Path, index_path: Path,
         if len(data) != entry["stored_size"]:
             raise CompareError(f"short read for {entry['name']!r}")
         markers = [i for i in range(len(data)) if data.startswith(MARKER, i)]
-        if not markers:
-            raise CompareError(f"expected at least one marker in {entry['name']!r}")
+        if len(markers) < 2:
+            raise CompareError(f"expected at least two markers in {entry['name']!r}")
         marker, name_start, name_end, embedded_name = find_name(data, entry["name"], markers)
         region = data[marker:name_start]
         post = data[name_end:name_end + post_name_bytes]
