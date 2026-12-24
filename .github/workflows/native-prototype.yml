@@ -181,13 +181,14 @@ jobs:
             Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan \
             Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive \
             Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount \
-            Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource; do
+            Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource \
+            Java_com_siwadroid_nativeapp_MainActivity_nativeGetProbeReport; do
             "$NM" -D --defined-only "${RUNNER_TEMP}/libsiwadroid_native.so" | grep -Fq "$symbol" || {
               echo "Missing exported game-data JNI symbol: $symbol"
               exit 1
             }
           done
-          echo "Origins Forge scan and resource-probe JNI symbols are exported."
+          echo "Origins Forge scan, resource-probe, and report JNI symbols are exported."
       - uses: actions/upload-artifact@v4
         with:
           name: SiwaDroid-Native-Prototype-arm64
