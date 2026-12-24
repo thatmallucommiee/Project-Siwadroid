@@ -2,15 +2,171 @@
 
 #include <game-activity/native_app_glue/android_native_app_glue.h>
 #include <android/log.h>
+#include <android/native_window.h>
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
 #include <memory>
+#include <string>
 
 namespace {
 constexpr char kTag[] = "SiwaDroidNative";
+constexpr int kActivePollTimeoutMs = 16; // Conservative 60 Hz event polling.
+
+using Glyph = std::array<std::uint8_t, 7>;
+
+// Compact 5x7 uppercase font used only by the software diagnostic fallback.
+Glyph glyphFor(const char value) {
+    static constexpr std::array<Glyph, 26> kFont{{
+        Glyph{14,17,17,31,17,17,17}, Glyph{30,17,17,30,17,17,30},
+        Glyph{14,17,16,16,16,17,14}, Glyph{30,17,17,17,17,17,30},
+        Glyph{31,16,16,30,16,16,31}, Glyph{31,16,16,30,16,16,16},
+        Glyph{14,17,16,23,17,17,15}, Glyph{17,17,17,31,17,17,17},
+        Glyph{31,4,4,4,4,4,31}, Glyph{7,2,2,2,2,18,12},
+        Glyph{17,18,20,24,20,18,17}, Glyph{16,16,16,16,16,16,31},
+        Glyph{17,27,21,21,17,17,17}, Glyph{17,25,21,19,17,17,17},
+        Glyph{14,17,17,17,17,17,14}, Glyph{30,17,17,30,16,16,16},
+        Glyph{14,17,17,17,21,18,13}, Glyph{30,17,17,30,20,18,17},
+        Glyph{15,16,16,14,1,1,30}, Glyph{31,4,4,4,4,4,4},
+        Glyph{17,17,17,17,17,17,14}, Glyph{17,17,17,17,17,10,4},
+        Glyph{17,17,17,21,21,21,10}, Glyph{17,17,10,4,10,17,17},
+        Glyph{17,17,10,4,4,4,4}, Glyph{31,1,2,4,8,16,31}
+    }};
+    if (value < 'A' || value > 'Z') return Glyph{0,0,0,0,0,0,0};
+    return kFont[static_cast<std::size_t>(value - 'A')];
+}
+
+void putPixel(ANativeWindow_Buffer& buffer, const int x, const int y,
+              const std::uint8_t red, const std::uint8_t green,
+              const std::uint8_t blue) {
+    if (x < 0 || y < 0 || x >= buffer.width || y >= buffer.height) return;
+    auto* pixels = static_cast<std::uint8_t*>(buffer.bits);
+    auto* pixel = pixels + (static_cast<std::size_t>(y) *
+                            static_cast<std::size_t>(buffer.stride) +
+                            static_cast<std::size_t>(x)) * 4U;
+    pixel[0] = red;
+    pixel[1] = green;
+    pixel[2] = blue;
+    pixel[3] = 255;
+}
+
+void fillRect(ANativeWindow_Buffer& buffer, const int left, const int top,
+              const int right, const int bottom, const std::uint8_t red,
+              const std::uint8_t green, const std::uint8_t blue) {
+    const int x0 = std::clamp(left, 0, buffer.width);
+    const int x1 = std::clamp(right, 0, buffer.width);
+    const int y0 = std::clamp(top, 0, buffer.height);
+    const int y1 = std::clamp(bottom, 0, buffer.height);
+    for (int y = y0; y < y1; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            putPixel(buffer, x, y, red, green, blue);
+        }
+    }
+}
+
+void drawPyramid(ANativeWindow_Buffer& buffer, const int centerX,
+                 const int topY, const int baseY, const int halfWidth,
+                 const std::array<std::uint8_t, 3>& light,
+                 const std::array<std::uint8_t, 3>& shade) {
+    const int height = std::max(1, baseY - topY);
+    for (int y = std::max(0, topY); y < std::min(buffer.height, baseY); ++y) {
+        const float t = static_cast<float>(y - topY) / static_cast<float>(height);
+        const int half = static_cast<int>(static_cast<float>(halfWidth) * t);
+        const int left = std::max(0, centerX - half);
+        const int split = std::clamp(centerX, left, buffer.width);
+        const int right = std::min(buffer.width, centerX + half);
+        fillRect(buffer, left, y, split, y + 1, light[0], light[1], light[2]);
+        fillRect(buffer, split, y, right, y + 1, shade[0], shade[1], shade[2]);
+    }
+}
+
+void drawText(ANativeWindow_Buffer& buffer, const char* text, const int top,
+              const int scale, const std::uint8_t red,
+              const std::uint8_t green, const std::uint8_t blue) {
+    if (text == nullptr || scale < 1) return;
+    const std::string value(text);
+    const int advance = 6 * scale;
+    const int totalWidth = static_cast<int>(value.size()) * advance - scale;
+    int cursor = std::max(0, (buffer.width - totalWidth) / 2);
+    for (const char character : value) {
+        const Glyph glyph = glyphFor(character);
+        for (int row = 0; row < 7; ++row) {
+            for (int column = 0; column < 5; ++column) {
+                if ((glyph[static_cast<std::size_t>(row)] & (1U << (4 - column))) != 0) {
+                    fillRect(buffer, cursor + column * scale, top + row * scale,
+                             cursor + (column + 1) * scale,
+                             top + (row + 1) * scale, red, green, blue);
+                }
+            }
+        }
+        cursor += advance;
+    }
+}
+
+bool drawDiagnosticFallback(ANativeWindow* window) {
+    if (window == nullptr) return false;
+    const int geometryResult = ANativeWindow_setBuffersGeometry(
+        window, 0, 0, WINDOW_FORMAT_RGBA_8888);
+    if (geometryResult != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+                            "Fallback buffer geometry failed: %d", geometryResult);
+        return false;
+    }
+
+    ANativeWindow_Buffer buffer{};
+    const int lockResult = ANativeWindow_lock(window, &buffer, nullptr);
+    if (lockResult != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+                            "Fallback window lock failed: %d", lockResult);
+        return false;
+    }
+
+    const int horizon = buffer.height * 2 / 3;
+    for (int y = 0; y < buffer.height; ++y) {
+        const float t = static_cast<float>(y) /
+                        static_cast<float>(std::max(1, buffer.height - 1));
+        const auto red = static_cast<std::uint8_t>(18.0F + 42.0F * t);
+        const auto green = static_cast<std::uint8_t>(34.0F + 38.0F * t);
+        const auto blue = static_cast<std::uint8_t>(59.0F + 24.0F * t);
+        fillRect(buffer, 0, y, buffer.width, y + 1, red, green, blue);
+    }
+
+    // Minimal desert silhouette: a visual fallback, not game content.
+    fillRect(buffer, 0, horizon, buffer.width, buffer.height, 150, 99, 51);
+    const int sunRadius = std::max(10, buffer.height / 22);
+    const int sunX = buffer.width * 3 / 4;
+    const int sunY = buffer.height / 3;
+    for (int y = -sunRadius; y <= sunRadius; ++y) {
+        for (int x = -sunRadius; x <= sunRadius; ++x) {
+            if (x * x + y * y <= sunRadius * sunRadius) {
+                putPixel(buffer, sunX + x, sunY + y, 244, 190, 112);
+            }
+        }
+    }
+    drawPyramid(buffer, buffer.width / 3, horizon / 3, horizon,
+                buffer.width / 5, {205, 156, 91}, {116, 78, 45});
+    drawPyramid(buffer, buffer.width * 3 / 5, horizon / 2, horizon,
+                buffer.width / 7, {190, 139, 77}, {105, 69, 40});
+
+    const int scale = std::max(2, std::min(buffer.width, buffer.height) / 180);
+    drawText(buffer, "SIWADROID NATIVE", buffer.height * 3 / 4,
+             scale, 255, 244, 224);
+    drawText(buffer, "VULKAN NOT READY", buffer.height * 3 / 4 + 12 * scale,
+             std::max(1, scale / 2), 255, 220, 170);
+    const int postResult = ANativeWindow_unlockAndPost(window);
+    if (postResult != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+                            "Fallback post failed: %d", postResult);
+        return false;
+    }
+    return true;
+}
 
 struct AppState {
     std::unique_ptr<siwadroid::VulkanRenderer> renderer;
     bool resumed{false};
+    bool fallbackVisible{false};
 };
 
 void handleCommand(android_app* app, const std::int32_t command) {
@@ -21,11 +177,13 @@ void handleCommand(android_app* app, const std::int32_t command) {
         case APP_CMD_INIT_WINDOW:
             if (app->window != nullptr) {
                 state->renderer = std::make_unique<siwadroid::VulkanRenderer>();
+                state->fallbackVisible = false;
                 if (!state->renderer->initialize(app->window)) {
+                    const std::string error = state->renderer->lastError();
                     __android_log_print(ANDROID_LOG_ERROR, kTag,
-                        "Vulkan initialization failed: %s",
-                        state->renderer->lastError().c_str());
+                        "Vulkan initialization failed: %s", error.c_str());
                     state->renderer.reset();
+                    state->fallbackVisible = drawDiagnosticFallback(app->window);
                 } else {
                     const auto& d = state->renderer->deviceReport();
                     __android_log_print(ANDROID_LOG_INFO, kTag,
@@ -41,10 +199,14 @@ void handleCommand(android_app* app, const std::int32_t command) {
         case APP_CMD_TERM_WINDOW:
             if (state->renderer) state->renderer->shutdown();
             state->renderer.reset();
+            state->fallbackVisible = false;
             break;
         case APP_CMD_RESUME:
         case APP_CMD_GAINED_FOCUS:
             state->resumed = true;
+            if (!state->renderer && !state->fallbackVisible) {
+                state->fallbackVisible = drawDiagnosticFallback(app->window);
+            }
             break;
         case APP_CMD_PAUSE:
         case APP_CMD_LOST_FOCUS:
@@ -64,7 +226,8 @@ extern "C" void android_main(android_app* app) {
     while (!app->destroyRequested) {
         int events = 0;
         android_poll_source* source = nullptr;
-        const int timeout = (state.resumed && state.renderer) ? 0 : -1;
+        const int timeout = (state.resumed && state.renderer)
+            ? kActivePollTimeoutMs : -1;
         while (ALooper_pollOnce(timeout, nullptr, &events,
                                 reinterpret_cast<void**>(&source)) >= 0) {
             if (source != nullptr) source->process(app, source);
@@ -72,8 +235,12 @@ extern "C" void android_main(android_app* app) {
         }
         if (app->destroyRequested) break;
         if (state.resumed && state.renderer && !state.renderer->drawFrame()) {
-            __android_log_print(ANDROID_LOG_WARN, kTag, "Vulkan frame failed: %s",
-                                state.renderer->lastError().c_str());
+            const std::string error = state.renderer->lastError();
+            __android_log_print(ANDROID_LOG_ERROR, kTag,
+                                "Vulkan frame failed: %s", error.c_str());
+            state.renderer->shutdown();
+            state.renderer.reset();
+            state.fallbackVisible = drawDiagnosticFallback(app->window);
         }
     }
     if (state.renderer) state.renderer->shutdown();
