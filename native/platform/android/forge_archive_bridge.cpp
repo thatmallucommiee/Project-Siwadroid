@@ -185,6 +185,15 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive(
             archive->name.c_str(), error.c_str());
         return JNI_FALSE;
     }
+    appendProbeReport("ARCHIVE %s entries=%u selected=%zu duplicate-names=%zu size=%llu",
+        archive->name.c_str(), archive->index.entryCount,
+        archive->selectedEntries.size(), archive->duplicateEntries.size(),
+        static_cast<unsigned long long>(archive->size));
+    for (const auto& [resourceName, selectedEntry] : archive->selectedEntries) {
+        appendProbeReport("  RESOURCE_INDEX %s id=%llu offset=%llu stored=%u",
+            resourceName.c_str(), static_cast<unsigned long long>(selectedEntry.resourceId),
+            static_cast<unsigned long long>(selectedEntry.resourceOffset), selectedEntry.storedSize);
+    }
     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Indexed Origins Forge v28 archive: %s entries=%u selected=%zu duplicate-names=%zu size=%llu",
                         archive->name.c_str(), archive->index.entryCount,
@@ -240,6 +249,10 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
             return 0;
         }
 
+        appendProbeReport("RESOURCE %s archive=%s id=%llu bytes=%u wrappers=%zu",
+            name.c_str(), archive->name.c_str(),
+            static_cast<unsigned long long>(entry.resourceId),
+            entry.storedSize, containers.size());
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "Origins resource found: %s archive=%s id=%llu bytes=%u wrappers=%zu",
             name.c_str(), archive->name.c_str(),
@@ -249,6 +262,8 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
         jint decodedCount = 0;
         for (std::size_t containerIndex = 0; containerIndex < containers.size(); ++containerIndex) {
             const auto& container = containers[containerIndex];
+            appendProbeReport("  WRAPPER %zu codec=%u chunks=%u",
+                containerIndex, container.codecTypeByte, container.chunkCount);
             __android_log_print(ANDROID_LOG_INFO, kTag,
                 "Origins resource wrapper %zu: codec=%u chunks=%u",
                 containerIndex, container.codecTypeByte, container.chunkCount);
@@ -274,6 +289,9 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                     continue;
                 }
                 const std::uint64_t hash = fnv1a64(decoded);
+                appendProbeReport("  DECODED wrapper=%zu chunk=%zu bytes=%zu fnv1a64=%016llx",
+                    containerIndex, chunkIndex, decoded.size(),
+                    static_cast<unsigned long long>(hash));
                 __android_log_print(ANDROID_LOG_INFO, kTag,
                     "Origins chunk decoded: wrapper=%zu chunk=%zu bytes=%zu fnv1a64=%016llx",
                     containerIndex, chunkIndex, decoded.size(),
@@ -286,6 +304,7 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                                   sizeof(prefixHex) - byteIndex * 3U,
                                   "%02x ", decoded[byteIndex]);
                 }
+                appendProbeReport("  PREFIX %s", prefixHex);
                 __android_log_print(ANDROID_LOG_INFO, kTag,
                     "Origins decoded prefix: %s", prefixHex);
                 siwadroid::havok::TagfileLayout layout{};
@@ -294,6 +313,10 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                     const std::string sdk(layout.info.sdkVersion.begin(), layout.info.sdkVersion.end());
                     const auto& rootItem = layout.items[1];
                     const auto& rootType = layout.types[rootItem.typeIndex];
+                    appendProbeReport("  HAVOK SDKV=%s supported=%u sections=%u types=%zu items=%zu DATA=%zu root=%s fields=%zu",
+                        sdk.c_str(), layout.info.supportedSdkVersion ? 1U : 0U,
+                        layout.info.sectionCount, layout.types.size(), layout.items.size(),
+                        layout.dataSize, rootType.name.c_str(), rootType.fields.size());
                     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Havok TAG0 metadata: SDKV=%s supported=%u sections=%u types=%zu items=%zu DATA=%zu bytes root=%s fields=%zu",
                         sdk.c_str(), layout.info.supportedSdkVersion ? 1U : 0U,
@@ -301,6 +324,9 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                         layout.dataSize, rootType.name.c_str(), rootType.fields.size());
                     for (const auto& field : rootType.fields) {
                         const auto& fieldType = layout.types[field.typeIndex];
+                        appendProbeReport("    ROOT_FIELD %s offset=%u type=%s format=0x%llx",
+                            field.name.c_str(), field.offset, fieldType.name.c_str(),
+                            static_cast<unsigned long long>(fieldType.format));
                         __android_log_print(ANDROID_LOG_INFO, kTag,
                             "Havok root field: %s offset=%u type=%s format=0x%llx",
                             field.name.c_str(), field.offset, fieldType.name.c_str(),
@@ -317,6 +343,8 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                             className.find("Geometry") != std::string::npos ||
                             className.find("RootLevel") != std::string::npos ||
                             className.find("hknp") != std::string::npos) {
+                            appendProbeReport("    GEOMETRY_CLASS %s objects=%u",
+                                className.c_str(), count);
                             __android_log_print(ANDROID_LOG_INFO, kTag,
                                 "Havok geometry class: %s objects=%u",
                                 className.c_str(), count);
@@ -341,6 +369,11 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                                 if (!inspectedFields.insert(field.name).second) continue;
                                 if (field.typeIndex < layout.types.size()) {
                                     const auto& fieldType = layout.types[field.typeIndex];
+                                    appendProbeReport("      FIELD class=%s declared-by=%s name=%s offset=%u type=%s format=0x%llx size=%u subtype=%u",
+                                        objectType.name.c_str(), declaringClass.name.c_str(),
+                                        field.name.c_str(), field.offset, fieldType.name.c_str(),
+                                        static_cast<unsigned long long>(fieldType.format),
+                                        fieldType.size, fieldType.subtype);
                                     __android_log_print(ANDROID_LOG_INFO, kTag,
                                         "Havok geometry field: class=%s declared-by=%s name=%s offset=%u type=%s type-format=0x%llx type-size=%u subtype=%u",
                                         objectType.name.c_str(), declaringClass.name.c_str(),
@@ -356,6 +389,10 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                                 }
                                 if (array.elementTypeIndex >= layout.types.size()) continue;
                                 const auto& elementType = layout.types[array.elementTypeIndex];
+                                appendProbeReport("      ARRAY class=%s field=%s declared-by=%s count=%u element=%s item=%u",
+                                    objectType.name.c_str(), field.name.c_str(),
+                                    declaringClass.name.c_str(), array.count,
+                                    elementType.name.c_str(), array.itemIndex);
                                 __android_log_print(ANDROID_LOG_INFO, kTag,
                                     "Havok geometry array: class=%s field=%s declared-by=%s count=%u element=%s item=%u",
                                     objectType.name.c_str(), field.name.c_str(),
@@ -376,7 +413,14 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
         return decodedCount;
     }
 
+    appendProbeReport("RESOURCE_MISSING %s", name.c_str());
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "Origins resource name not present in indexed Forge v28 archives: %s", name.c_str());
     return 0;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_siwadroid_nativeapp_MainActivity_nativeGetProbeReport(JNIEnv* env, jclass) {
+    const std::string report = getProbeReport();
+    return env->NewStringUTF(report.c_str());
 }
