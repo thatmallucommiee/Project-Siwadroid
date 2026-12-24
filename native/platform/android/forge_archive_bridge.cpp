@@ -303,6 +303,15 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                             const auto& declaringClass = layout.types[declaringType];
                             for (const auto& field : declaringClass.fields) {
                                 if (!inspectedFields.insert(field.name).second) continue;
+                                if (field.typeIndex < layout.types.size()) {
+                                    const auto& fieldType = layout.types[field.typeIndex];
+                                    __android_log_print(ANDROID_LOG_INFO, kTag,
+                                        "Havok geometry field: class=%s declared-by=%s name=%s offset=%u type=%s type-format=0x%llx type-size=%u subtype=%u",
+                                        objectType.name.c_str(), declaringClass.name.c_str(),
+                                        field.name.c_str(), field.offset, fieldType.name.c_str(),
+                                        static_cast<unsigned long long>(fieldType.format),
+                                        fieldType.size, fieldType.subtype);
+                                }
                                 siwadroid::havok::TagfileArrayRef array{};
                                 if (!siwadroid::havok::readTagfileArrayField(
                                         layout, decoded, static_cast<std::uint32_t>(itemIndex),
