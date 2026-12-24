@@ -5,6 +5,16 @@
 **Non-negotiable:** no Winlator, Wine, Box64, Proton, FEX, QEMU, Windows compatibility layer or remote gameplay streaming in the native execution path.
 **Current state:** the Gradle/GameActivity ARM64 app and C++ Vulkan clear/present prototype are in the branch. CI run #12 passed APK compilation and package verification after the AppCompat theme fix. On-device launch/rendering has not been verified; there is no triangle, Origins asset loading, or gameplay yet.
 
+## Architecture decision — clean-room engine recreation
+
+**Selected approach: Option A.** SiwaDroid will recreate the required engine functionality in its own C++20 native ARM64 engine and Android platform layer. It will not translate, recompile or execute the original x86-64 game executable as its runtime strategy.
+
+The original installation remains a source of user-owned game data for lawful, read-only reconnaissance and asset conversion. The project will implement compatible resource readers and engine systems only where their formats and behavior are established through evidence and tests. This is not a claim that Ubisoft's original AnvilNext source code is available.
+
+This decision supersedes the exploratory Option C discussion. The existing native-only exclusions remain in force: no Wine, Box64, Winlator, Proton, FEX, QEMU, Windows compatibility layer or remote gameplay streaming.
+
+**Trade-off:** this is the more demanding route and does not imply a shorter release schedule. It gives SiwaDroid a clear, auditable native architecture and avoids building the product around a Windows executable compatibility runtime.
+
 ## 1. Product goal and definition of success
 
 The long-term goal is a native Android implementation capable of running Assassin's Creed Origins content and gameplay from the user's own game installation. The Android process must execute SiwaDroid's ARM64 code, render through the Android Vulkan driver, and implement the required engine systems itself.
