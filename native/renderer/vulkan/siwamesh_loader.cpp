@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <utility>
 namespace siwadroid {
 namespace {
 constexpr std::uint32_t kMaxVertices=1000000U, kMaxIndices=3000000U;
@@ -19,7 +20,8 @@ bool loadSiwaMeshAsset(AAssetManager* assets,const char* path,SiwaMeshData* mesh
  constexpr std::uint64_t maxBytes=header+static_cast<std::uint64_t>(kMaxVertices)*vertexBytes+static_cast<std::uint64_t>(kMaxIndices)*indexBytes;
  if(length<16||static_cast<std::uint64_t>(length)>maxBytes)return fail("SiwaMesh file length is outside supported bounds");
  std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
- if(AAsset_read(asset.get(),bytes.data(),bytes.size())!=length)return fail("SiwaMesh asset read was incomplete");
+ const int bytesRead=AAsset_read(asset.get(),bytes.data(),bytes.size());
+ if(bytesRead<0||static_cast<off64_t>(bytesRead)!=length)return fail("SiwaMesh asset read was incomplete");
  if(std::memcmp(bytes.data(),"SDM1",4)!=0||read16(bytes.data()+4)!=1||read16(bytes.data()+6)!=0)return fail("Unsupported SiwaMesh signature, version, or flags");
  const std::uint32_t vc=read32(bytes.data()+8),ic=read32(bytes.data()+12);
  if(vc==0||vc>kMaxVertices||ic==0||ic>kMaxIndices||ic%3U!=0U)return fail("SiwaMesh counts are outside supported bounds");
