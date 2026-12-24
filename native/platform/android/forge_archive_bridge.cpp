@@ -8,6 +8,7 @@
 #include <array>
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -236,6 +237,15 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                     containerIndex, chunkIndex, decoded.size(),
                     static_cast<unsigned long long>(hash));
 
+                char prefixHex[32U * 3U + 1U]{};
+                const std::size_t previewBytes = std::min<std::size_t>(decoded.size(), 32U);
+                for (std::size_t byteIndex = 0; byteIndex < previewBytes; ++byteIndex) {
+                    std::snprintf(prefixHex + byteIndex * 3U,
+                                  sizeof(prefixHex) - byteIndex * 3U,
+                                  "%02x ", decoded[byteIndex]);
+                }
+                __android_log_print(ANDROID_LOG_INFO, kTag,
+                    "Origins decoded prefix: %s", prefixHex);
                 siwadroid::havok::TagfileLayout layout{};
                 std::string tagfileError;
                 if (siwadroid::havok::parseTagfileLayout(decoded, &layout, &tagfileError)) {
