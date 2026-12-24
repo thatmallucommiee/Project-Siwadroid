@@ -1,3 +1,11 @@
+
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+
 val generateSiwaMeshAsset by tasks.registering {
     val output = layout.buildDirectory.file("generated/siwamesh/assets/demo.sdm")
     outputs.file(output)
@@ -22,11 +30,6 @@ val generateSiwaMeshAsset by tasks.registering {
         file.parentFile.mkdirs()
         file.writeBytes(buffer.array())
     }
-}
-
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
