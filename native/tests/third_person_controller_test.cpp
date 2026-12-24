@@ -106,5 +106,16 @@ int main() {
                  near(controller.character().position.z, before.z),
                  "invalid frame time is ignored and state remains finite");
 
+
+    siwadroid::gameplay::CharacterConfig invalidConfig{};
+    invalidConfig.radius = std::numeric_limits<float>::quiet_NaN();
+    invalidConfig.height = std::numeric_limits<float>::quiet_NaN();
+    invalidConfig.lookSensitivity = std::numeric_limits<float>::quiet_NaN();
+    const ThirdPersonController sanitized(invalidConfig);
+    ok &= expect(sanitized.config().radius >= 0.10F &&
+                 sanitized.config().height > sanitized.config().radius * 2.0F &&
+                 sanitized.config().lookSensitivity > 0.0F,
+                 "non-finite configuration values are sanitized to safe bounds");
+
     return ok ? 0 : 1;
 }
