@@ -580,4 +580,34 @@ bool locateTagfileArrayElement(const TagfileLayout& layout,
     return true;
 }
 
+bool locateTagfileArrayElementField(const TagfileLayout& layout,
+                                    std::span<const std::uint8_t> data,
+                                    const TagfileArrayRef& array,
+                                    std::uint32_t elementIndex,
+                                    const std::string& fieldName,
+                                    TagfileValueRef* output,std::string* error) {
+    if(!output) return fail(error,"Havok array-element field output is null");
+    TagfileValueRef element{};
+    if(!locateTagfileArrayElement(layout,array,elementIndex,&element,error)) return false;
+    TagfileField field{};
+    if(!findTagfileField(layout,array.elementTypeIndex,fieldName,&field,error)) return false;
+
+    std::uint32_t objectSize=0,fieldSize=0;
+    if(!inheritedTypeSize(layout.types,array.elementTypeIndex,&objectSize) ||
+       !inheritedTypeSize(layout.types,field.typeIndex,&fieldSize))
+        return fail(error,"Havok array element or field has no serialized size");
+    if(field.offset>objectSize||fieldSize>objectSize-field.offset)
+        return fail(error,"Havok array-element field exceeds object bounds");
+
+    if(element.offset>std::numeric_limits<std::size_t>::max()-field.offset)
+        return fail(error,"Havok array-element field offset overflows address space");
+    const std::size_t absolute=element.offset+field.offset;
+    std::size_t checked=0;
+    if(!boundedTypeBytes(layout,data,field.typeIndex,absolute,&checked,error)) return false;
+    output->typeIndex=field.typeIndex;
+    output->offset=absolute;
+    if(error) error->clear();
+    return true;
+}
+
 } // namespace siwadroid::havok
