@@ -1,40 +1,35 @@
 # Origins resource container v2 — current evidence
 
-## Scope
+## Four user-owned Egypt LOD samples
 
-This note records observations from the locally supplied, read-only probe report for the owner's copy of `DataPC_ACE_Egypt.forge`. The report itself is not stored in this repository. No game payload, extracted asset, texture, model, key or executable is committed.
+The local `DataPC_ACE_Egypt.forge` index identifies four `EGY_RUI_Block_Stone_02A` resources:
 
-## Observed asset group
+| Resource | Entry | Stored bytes | First raw block | Second block: decoded / stored |
+|---|---:|---:|---:|---:|
+| LOD0 | 35303 | 35,655 | 44 / 44 | 54,927 / 35,549 |
+| LOD1 | 42231 | 24,117 | 44 / 44 | 35,827 / 24,011 |
+| LOD2 | 5455 | 14,424 | 44 / 44 | 21,107 / 14,318 |
+| LOD3 | 357 | 2,757 | 30 / 30 | 3,832 / 2,665 |
 
-The Forge v28 metadata index and full-payload report identify four LOD resources for `EGY_RUI_Block_Stone_02A`:
+All begin with `33 aa fb 57 99 fa 04 10`, version u16=2, codec-type byte `0x08`. Each resource contains two contiguous wrapper records. The first record has one raw-size-equals-stored-size block and terminates exactly at offset 75 (LOD0–LOD2) or 61 (LOD3). The second begins there and its declared stored block ends exactly at end-of-resource.
 
-| Resource | Entry index | Resource ID | Stored bytes | Observed marker offsets |
-|---|---:|---:|---:|---|
-| `EGY_RUI_Block_Stone_02A_LOD0` | 35303 | 515459298288 | 35,655 | 0, 75 |
-| `EGY_RUI_Block_Stone_02A_LOD1` | 42231 | 593261353916 | 24,117 | 0, 75 |
-| `EGY_RUI_Block_Stone_02A_LOD2` | 5455 | 593261353930 | 14,424 | 0, 75 |
-| `EGY_RUI_Block_Stone_02A_LOD3` | 357 | 593261353944 | 2,757 | 0, 61 |
+The structurally matched v2 header is 8-byte marker, u16 version, u8 type, two u16 fields (named min/max in the public reference), then a u32 chunk-count candidate. Each v2 chunk-table entry is a u32 decoded size followed by u32 stored size; each stored block is preceded by four bytes recorded as a raw CRC-like field. The parser does not validate those four bytes.
 
-All four payloads begin with the byte sequence `33 aa fb 57 99 fa 04 10`. At offset +8, the supplied bytes interpreted as a little-endian u16 yield `2`. The same marker recurs at the offsets shown. The strings `EGY_RUI_Block_Stone_02A_LOD<n>` and `WsCracked_M` appear in some payloads, but this does not establish the surrounding structure or the material's complete semantics.
+## Codec hint
 
-## What is not established
+The public QuickBMS `assassin_creed_raw.bms` v0.1.4 mapping lists codec type 8 as Oodle (also lists types 4 and 7 as Oodle, 3 as Zstandard, 0/1 as LZO1X, 2 as LZO2A, 5 as LZO1C). All four LOD samples have type byte 8. This is a strong format reference, not a successful decode by SiwaDroid. The historical discussion also records uncertainty over multiple headers and chunk-count sizing.
 
-- The marker recurrence does not prove that the payload is divided into a table-of-contents block and a data block.
-- The bytes after the two-byte version diagnostic have not been assigned field meanings.
-- No compression selector, codec, compressed-size field or decompressed-size field has been identified.
-- No mesh vertex format, index format, coordinate system, material binding or texture payload has been decoded.
-- High entropy and printable strings are clues only; they are not proof of compression or semantics.
+References:
+- Script mirror: https://github.com/anderlli0053/quickbms_scripts/blob/Main/1/assassin_creed_raw.bms
+- QuickBMS script catalogue: https://aluigi.altervista.org/quickbms_list.php
+- Historical Origins format discussion: https://zenhax.com/viewtopic.php@t=7901.html
 
-## External format boundary
+## Android decompression blocker
 
-The public QuickBMS Scimitar compressed-container script recognizes the marker family but explicitly exits when its container version is not 1. Its version-1 compression mapping is therefore not evidence for how these version-2 resources are encoded. Do not apply its version-1 layout or compressor table to this sample.
+The user's installation inventory lists `oo2core_4_win64.dll` (883,712 bytes). This is a Windows x64 game dependency, not a native Android ARM64 library, and cannot simply be linked into the Android runtime. A lawful Android-compatible Oodle decoder and the right to distribute it are required. The parser only reports the Oodle hint; it does not load this DLL or any decompressor.
 
-The tool at `tools/origins_asset_recon/forge_container_probe.py` is deliberately a diagnostic scanner only. It finds exact marker bytes, reports the version bytes and measured spans, checks resource byte accounting, and hashes the payloads. It does not extract, decompress, decrypt, or produce a mesh.
+## Still unknown
 
-## Next validation gate
+No compressed block has been decoded, no checksum validated, and no mesh vertex/index format, coordinate system, texture reference or material binding has been established. The meanings of min/max fields are also unknown. The next gates are permitted ARM64 decompression, exact output-size verification, decoded fixture hashes, then clean-room geometry interpretation and on-device rendering.
 
-Before a decoder is added, obtain an independently documented, legally usable description of this exact v2 resource wrapper or a clean-room reproducible comparison against a trusted exporter output for these same resources. Confirm the block boundaries, codec, expected decoded sizes and geometry-record semantics separately. Then add synthetic malformed-input tests and at least one legally shareable fixture or fixture hash/metadata pair. Only after that should a native reader convert one verified static mesh to SiwaMesh and render it on the POCO X7.
-
-## Safety and repository hygiene
-
-Use only the user's legally obtained game installation. Do not commit game archives or decoded proprietary assets. Do not copy restricted third-party source, binaries or undocumented research into SiwaDroid. This note records observations and unknowns; it is not an Origins decoder specification.
+No game assets or payloads are stored in this repository.
