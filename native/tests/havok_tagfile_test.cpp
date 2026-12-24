@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -48,6 +49,11 @@ void packed(std::vector<std::uint8_t>& out, std::uint64_t value) {
 void le32(std::vector<std::uint8_t>& out,std::uint32_t value) {
     for(unsigned shift=0;shift<32;shift+=8) out.push_back(static_cast<std::uint8_t>(value>>shift));
 }
+void appendFloat(std::vector<std::uint8_t>& out,float value) {
+    std::uint32_t bits=0;
+    std::memcpy(&bits,&value,sizeof(bits));
+    le32(out,bits);
+}
 bool check(bool condition, const char* label) {
     if (!condition) std::cerr << "FAIL: " << label << '\n';
     return condition;
@@ -58,22 +64,28 @@ std::vector<std::uint8_t> makeTagfile() {
     le32(data,42); // Root.value
     le32(data,2);  // Root.vertices -> ITEM 2
     for(unsigned i=0;i<12;++i) data.push_back(0); // remaining hkArray slot bytes
-    le32(data,10); le32(data,20); le32(data,30); // ITEM 2: three int32 values
+    appendFloat(data,1.0F); appendFloat(data,2.0F); appendFloat(data,3.0F);
+    appendFloat(data,4.0F); appendFloat(data,5.0F); appendFloat(data,6.0F);
+    appendFloat(data,7.0F); appendFloat(data,8.0F); appendFloat(data,9.0F);
 
     const std::vector<std::uint8_t> typeStrings{
         0,'R','o','o','t',0,'i','n','t','3','2',0,
-        'h','k','A','r','r','a','y',0,'t','T','y','p','e',0
+        'h','k','A','r','r','a','y',0,'t','V','e','r','t','e','x',0,
+        'V','e','r','t','e','x',0,'f','l','o','a','t','3','2',0
     };
     const std::vector<std::uint8_t> fieldStrings{
-        0,'v','a','l','u','e',0,'v','e','r','t','i','c','e','s',0
+        0,'v','a','l','u','e',0,'v','e','r','t','i','c','e','s',0,
+        'x',0,'y',0,'z',0
     };
 
     std::vector<std::uint8_t> typeNames;
-    packed(typeNames,4); // null type plus Root, int32 and hkArray
-    packed(typeNames,1); packed(typeNames,0); // Root, no template parameters
-    packed(typeNames,2); packed(typeNames,0); // int32, no template parameters
+    packed(typeNames,6); // null, Root, int32, hkArray<Vertex>, Vertex, float32
+    packed(typeNames,1); packed(typeNames,0); // Root
+    packed(typeNames,2); packed(typeNames,0); // int32
     packed(typeNames,3); packed(typeNames,1); // hkArray<T>
-    packed(typeNames,4); packed(typeNames,2); // T=int32
+    packed(typeNames,6); packed(typeNames,4); // T=Vertex
+    packed(typeNames,4); packed(typeNames,0); // Vertex
+    packed(typeNames,5); packed(typeNames,0); // float32
 
     std::vector<std::uint8_t> typeBodies;
     packed(typeBodies,1); // Root
@@ -87,19 +99,37 @@ std::vector<std::uint8_t> makeTagfile() {
     packed(typeBodies,2); packed(typeBodies,0x20); packed(typeBodies,4); packed(typeBodies,3);
 
     packed(typeBodies,2); // int32
-    packed(typeBodies,0); // parent
-    packed(typeBodies,1U|8U); // format and size/alignment
-    packed(typeBodies,2U|(32U<<10U)); // signed 32-bit integer format
-    packed(typeBodies,4); // int32 size
-    packed(typeBodies,4); // int32 alignment
+    packed(typeBodies,0);
+    packed(typeBodies,1U|8U);
+    packed(typeBodies,2U|(32U<<10U));
+    packed(typeBodies,4);
+    packed(typeBodies,4);
 
-    packed(typeBodies,3); // hkArray<int32>
-    packed(typeBodies,0); // parent
-    packed(typeBodies,1U|2U|8U); // format, subtype, size/alignment
+    packed(typeBodies,3); // hkArray<Vertex>
+    packed(typeBodies,0);
+    packed(typeBodies,1U|2U|8U);
     packed(typeBodies,8); // dynamic array format
-    packed(typeBodies,2); // subtype int32
+    packed(typeBodies,4); // subtype Vertex
     packed(typeBodies,16); // 64-bit hkArray slot
-    packed(typeBodies,8); // alignment
+    packed(typeBodies,8);
+
+    packed(typeBodies,4); // Vertex struct
+    packed(typeBodies,0);
+    packed(typeBodies,1U|8U|32U);
+    packed(typeBodies,7);
+    packed(typeBodies,12);
+    packed(typeBodies,4);
+    packed(typeBodies,3);
+    packed(typeBodies,3); packed(typeBodies,0x20); packed(typeBodies,0); packed(typeBodies,5);
+    packed(typeBodies,4); packed(typeBodies,0x20); packed(typeBodies,4); packed(typeBodies,5);
+    packed(typeBodies,5); packed(typeBodies,0x20); packed(typeBodies,8); packed(typeBodies,5);
+
+    packed(typeBodies,5); // float32
+    packed(typeBodies,0);
+    packed(typeBodies,1U|8U);
+    packed(typeBodies,0x174605);
+    packed(typeBodies,4);
+    packed(typeBodies,4);
 
     std::vector<std::uint8_t> typeChildren;
     append(typeChildren,section("TSTR",typeStrings,1));
@@ -110,7 +140,7 @@ std::vector<std::uint8_t> makeTagfile() {
     std::vector<std::uint8_t> itemTable(12,0); // null item
     itemTable.insert(itemTable.end(),{1,0,0,0x10}); // item 1: Root object
     le32(itemTable,0); le32(itemTable,1);
-    itemTable.insert(itemTable.end(),{2,0,0,0x20}); // item 2: int32 run
+    itemTable.insert(itemTable.end(),{4,0,0,0x20}); // item 2: three Vertex elements
     le32(itemTable,20); le32(itemTable,3);
     std::vector<std::uint8_t> indexChildren;
     append(indexChildren,section("ITEM",itemTable,1));
@@ -147,21 +177,21 @@ int main() {
         std::cerr << error << '\n';
         return 1;
     }
-    if (!check(layout.types.size()==4 && layout.items.size()==3,"type and item counts recovered")) return 1;
+    if (!check(layout.types.size()==6 && layout.items.size()==3,"type and item counts recovered")) return 1;
     if (!check(layout.types[1].name=="Root" && layout.types[1].fields.size()==2,
                "Root class and field metadata recovered")) return 1;
-    if (!check(layout.types[1].fields[0].name=="value" &&
-               layout.types[1].fields[0].typeIndex==2 &&
-               layout.types[1].fields[0].offset==0,
-               "Root field declaration recovered")) return 1;
+    if (!check(layout.types[4].name=="Vertex" && layout.types[4].fields.size()==3,
+               "Vertex class and field metadata recovered")) return 1;
     if (!check(layout.items[1].typeIndex==1 && layout.items[1].count==1 &&
-               layout.items[1].kind==0x10 && layout.items[2].typeIndex==2 &&
+               layout.items[1].kind==0x10 && layout.items[2].typeIndex==4 &&
                layout.items[2].count==3 && layout.items[2].kind==0x20,
-               "root object and primitive run items recovered")) return 1;
+               "root object and Vertex run items recovered")) return 1;
+
     siwadroid::havok::TagfileField rootField{};
     if (!check(findTagfileField(layout,1,"value",&rootField,&error),
                "field lookup succeeds")) return 1;
     if (!check(rootField.typeIndex==2,"field lookup returns matching type")) return 1;
+
     siwadroid::havok::TagfileValueRef rootValue{};
     if (!check(siwadroid::havok::locateTagfileItemField(
                    layout,bytes,1,"value",&rootValue,&error),
@@ -171,21 +201,36 @@ int main() {
                    layout,bytes,rootValue,&integerValue,&error),
                "typed integer field reads")) return 1;
     if (!check(integerValue==42,"typed integer field value matches DATA")) return 1;
+
     siwadroid::havok::TagfileArrayRef vertices{};
     if (!check(siwadroid::havok::readTagfileArrayField(
                    layout,bytes,1,"vertices",&vertices,&error),
-               "dynamic Havok array reference resolves")) return 1;
-    if (!check(vertices.itemIndex==2 && vertices.elementTypeIndex==2 &&
+               "dynamic Havok array reference resolves")) {
+        std::cerr << error << '\n';
+        return 1;
+    }
+    if (!check(vertices.itemIndex==2 && vertices.elementTypeIndex==4 &&
                vertices.count==3,"Havok array count and element type recovered")) return 1;
+
     siwadroid::havok::TagfileValueRef secondVertex{};
     if (!check(siwadroid::havok::locateTagfileArrayElement(
                    layout,vertices,1,&secondVertex,&error),
                "Havok array element offset resolves")) return 1;
-    std::uint64_t secondValue=0;
-    if (!check(siwadroid::havok::readTagfileUnsigned(
-                   layout,bytes,secondVertex,&secondValue,&error),
-               "Havok array element reads")) return 1;
-    if (!check(secondValue==20,"Havok array element value matches DATA")) return 1;
+    siwadroid::havok::TagfileValueRef secondVertexY{};
+    if (!check(siwadroid::havok::locateTagfileArrayElementField(
+                   layout,bytes,vertices,1,"y",&secondVertexY,&error),
+               "Havok array-struct member resolves")) {
+        std::cerr << error << '\n';
+        return 1;
+    }
+    float secondY=0.0F;
+    if (!check(siwadroid::havok::readTagfileFloat(
+                   layout,bytes,secondVertexY,&secondY,&error),
+               "Havok array-struct float reads")) {
+        std::cerr << error << '\n';
+        return 1;
+    }
+    if (!check(secondY==5.0F,"Havok array-struct float value matches DATA")) return 1;
 
     auto bad = bytes;
     bad[0] = 0; bad[1] = 0; bad[2] = 0; bad[3] = 7;
@@ -205,6 +250,6 @@ int main() {
     if (!check(inspectTagfile(bad, &info, &error), "unknown SDK remains structurally parseable")) return 1;
     if (!check(!info.supportedSdkVersion, "unknown SDK reported as unsupported")) return 1;
 
-    std::cout << "Havok TAG0 metadata tests passed.\n";
+    std::cout << "Havok TAG0 array-struct tests passed.\n";
     return 0;
 }
