@@ -181,8 +181,8 @@ def main() -> int:
     parser.add_argument("--oodle-helper", type=Path, required=True)
     parser.add_argument("--output-zip", type=Path, required=True)
     parser.add_argument("--summary", type=Path, required=True)
-    parser.add_argument("--max-total-gib", type=float, default=40.0,
-                        help="Stop safely after this many decoded GiB (default: 40)")
+    parser.add_argument("--max-total-gib", type=float, default=4.0,
+                        help="Stop safely after this many decoded GiB (default: 4)")
     parser.add_argument("--max-resources", type=int, default=100_000,
                         help="Maximum successfully exported resources (default: 100000)")
     args = parser.parse_args()
@@ -257,9 +257,11 @@ def main() -> int:
                             stopped_by_budget = True
                             break
 
-                        archive_tag = safe_name(archive.stem, 48)
+                        archive_rel = archive.relative_to(root).as_posix()
+                        archive_tag = safe_name(archive.stem, 40)
+                        archive_key = hashlib.sha256(archive_rel.encode("utf-8")).hexdigest()[:10]
                         resource_tag = safe_name(str(entry.get("name") or "resource"), 96)
-                        member = f"{archive_tag}/{int(entry['index']):08d}_{resource_tag}.bin"
+                        member = f"{archive_tag}_{archive_key}/{int(entry['index']):08d}_{resource_tag}.bin"
                         bundle.writestr(member, decoded)
                         digest = hashlib.sha256(decoded).hexdigest()
                         record = {
