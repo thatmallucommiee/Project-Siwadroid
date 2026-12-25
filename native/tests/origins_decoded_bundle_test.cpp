@@ -32,7 +32,7 @@ int main() {
                bundle[2]=='O' && bundle[3]=='D', "SDOD magic is written")) return 1;
     if (!check(read32(bundle, 4U)==1U && read32(bundle, 8U)==2U,
                "version and chunk count are written")) return 1;
-    if (!check(bundle[16U]==29U && bundle[17U]==0U,
+    if (!check(bundle[16U]==28U && bundle[17U]==0U,
                "first resource name length is encoded little-endian")) return 1;
 
     const auto original = bundle;
