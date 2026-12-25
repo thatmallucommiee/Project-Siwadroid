@@ -13,18 +13,18 @@ permissions:
 
 jobs:
   parser-tests:
-    name: Validate resource parser and bounded decoder wrapper
+    name: Validate Origins resource and mesh parsers
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run unit tests
+      - name: Run asset parser unit tests
         run: |
           python -m unittest discover \
             -s tools/origins_asset_recon/tests \
-            -p "test_decode_oodle_resource.py" -v
+            -p "test_*.py" -v
       - name: Check Termux helper shell syntax
         run: bash -n tools/origins_asset_recon/decode_egypt_lods_termux.sh
 
