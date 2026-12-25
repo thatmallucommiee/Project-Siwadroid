@@ -1,7 +1,11 @@
 import struct
+import sys
 import unittest
+from pathlib import Path
 
-from tools.origins_asset_recon.sdod_bundle import (
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from sdod_bundle import (
     BundleError,
     parse_bundle_bytes,
     _fnv1a64,
