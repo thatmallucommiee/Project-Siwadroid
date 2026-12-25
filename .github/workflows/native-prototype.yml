@@ -177,15 +177,19 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           unzip -p "$APK" lib/arm64-v8a/libsiwadroid_native.so > "${RUNNER_TEMP}/libsiwadroid_native.so"
           test -s "${RUNNER_TEMP}/libsiwadroid_native.so"
+          DYNAMIC_SYMBOLS="$("$NM" -D --defined-only "${RUNNER_TEMP}/libsiwadroid_native.so")"
+          printf '%s\n' "$DYNAMIC_SYMBOLS" > "${RUNNER_TEMP}/dynamic-symbols.txt"
           for symbol in \
             Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan \
             Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive \
             Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount \
             Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource; do
-            "$NM" -D --defined-only "${RUNNER_TEMP}/libsiwadroid_native.so" | grep -Fq "$symbol" || {
+            if ! grep -F "$symbol" "${RUNNER_TEMP}/dynamic-symbols.txt" >/dev/null; then
               echo "Missing exported game-data JNI symbol: $symbol"
+              echo "Available matching dynamic symbols:"
+              grep -E "Java_com_siwadroid_nativeapp_MainActivity|JNI_OnLoad" "${RUNNER_TEMP}/dynamic-symbols.txt" || true
               exit 1
-            }
+            fi
           done
           echo "Origins Forge scan, archive-report, and resource-probe JNI symbols are exported."
       - uses: actions/upload-artifact@v4

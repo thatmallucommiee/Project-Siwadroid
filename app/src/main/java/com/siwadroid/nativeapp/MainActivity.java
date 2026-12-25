@@ -168,13 +168,14 @@ public final class MainActivity extends GameActivity {
             for (int lod = 0; lod <= 3; lod++) {
                 decodedLodChunks += nativeProbeOriginsResource("EGY_RUI_Block_Stone_02A_LOD" + lod);
             }
+            final String nativeReport = nativeGetIndexedArchiveCount();
             final String result = "Origins scan: " + archivesIndexed + " indexed / "
                 + archivesOpened + " Forge files; " + documentsVisited
                 + " documents visited" + (documentsVisited >= MAX_DOCUMENTS ? " (limit reached)" : "")
-                + ". Native index count: " + nativeCount
+                + ". Native archive count: " + archivesIndexed
                 + ". Decoded base chunks: " + decodedBaseChunks
                 + "; LOD chunks: " + decodedLodChunks + ".";
-            showScanResult(result, nativeGetIndexedArchiveCount());
+            showScanResult(result, nativeReport);
         });
     }
 

@@ -81,6 +81,20 @@ target_compile_options(siwadroid_native PRIVATE
     -fvisibility=default
 )
 
+# Keep JNI definitions visible in the ELF dynamic symbol table. Android Gradle
+# may add a native-library export map, so declare the application entry points
+# explicitly instead of relying on the compiler's default export policy.
+set_target_properties(siwadroid_native PROPERTIES
+    CXX_VISIBILITY_PRESET default
+    VISIBILITY_INLINES_HIDDEN OFF
+)
+target_link_options(siwadroid_native PRIVATE
+    "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan"
+    "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive"
+    "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount"
+    "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource"
+)
+
 # GameActivity's JNI entry points live in the Prefab static archive. The native
 # app does not reference initializeNativeCode from C++, so the linker can omit
 # that object and leave GameActivity's Java native method unresolved at runtime.
