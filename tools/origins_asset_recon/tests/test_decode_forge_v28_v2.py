@@ -1,9 +1,10 @@
 import struct
+import sys
 import unittest
+from pathlib import Path
 
-from tools.origins_asset_recon.decode_forge_v28_v2 import (
-    MARKER, UnsupportedResource, decode_v2_resource,
-)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from decode_forge_v28_v2 import MARKER, UnsupportedResource, decode_v2_resource
 
 
 def make_resource(chunks, codec=8):
