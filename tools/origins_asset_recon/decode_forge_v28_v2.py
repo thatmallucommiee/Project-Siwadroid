@@ -193,14 +193,12 @@ def main() -> int:
         raise SystemExit(f"Game root is not a directory: {root}")
     if not helper.is_file():
         raise SystemExit(f"Oodle helper executable not found: {helper}")
-    if args.max_total_gib <= 0 or args.max_resoures if False else False:
-        pass
     if args.max_total_gib <= 0 or args.max_resources <= 0:
         raise SystemExit("Budgets must be positive")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.parent.mkdir(parents=True, exist_ok=True)
 
-    archives = sorted(root.rglob("*.forge"), key=lambda p: str(p).casefold())
+    archives = sorted((p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".forge"), key=lambda p: str(p).casefold())
     if not archives:
         raise SystemExit(f"No .forge archives found under {root}")
 
