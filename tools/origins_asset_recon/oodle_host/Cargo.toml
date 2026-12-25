@@ -1,0 +1,17 @@
+[package]
+name = "siwadroid-oodle-host"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[[bin]]
+name = "siwadroid-oodle-host"
+path = "src/main.rs"
+
+[dependencies]
+oozextract = { git = "https://github.com/lvlvllvlvllvlvl/oozextract", rev = "f78768845bde41a7c528815e57660d5c5ceec369", default-features = false }
+
+[profile.release]
+panic = "unwind"
+lto = true
+codegen-units = 1
