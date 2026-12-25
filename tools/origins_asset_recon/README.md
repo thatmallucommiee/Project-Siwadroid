@@ -50,7 +50,7 @@ python tools/origins_asset_recon/decode_forge_v28_v2.py \
   --oodle-helper tools/origins_asset_recon/oodle_host/target/release/siwadroid-oodle-host \
   --output-zip origins-decoded-v2-assets.zip \
   --summary origins-decoded-v2-summary.json \
-  --max-total-gib 40
+  --max-total-gib 4
 ```
 
 The one-cell Colab entry point is
