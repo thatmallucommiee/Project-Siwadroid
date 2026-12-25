@@ -84,6 +84,15 @@ jobs:
             native/tests/static_mesh_test.cpp \
             -o /tmp/siwadroid-static-mesh-tests
           /tmp/siwadroid-static-mesh-tests
+      - name: Build and run native player locomotion simulation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \
+            -I native native/core/player_locomotion.cpp \
+            native/tests/player_locomotion_test.cpp \
+            -o /tmp/siwadroid-player-locomotion-tests
+          /tmp/siwadroid-player-locomotion-tests
       - name: Test Origins asset reconnaissance tools
         run: python -m unittest discover -s tools/origins_asset_recon/tests -v
       - name: Reject compatibility runtime dependencies in native target
