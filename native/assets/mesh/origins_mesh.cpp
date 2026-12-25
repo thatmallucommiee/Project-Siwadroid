@@ -61,6 +61,8 @@ bool parseOriginsMeshResource(const std::vector<std::uint8_t>& bytes,
     if (!reader.u32(&identifier) || !reader.u32(&declaredSize) || !reader.u32(&nameSize))
         return fail(error, "Truncated Origins mesh resource header");
     if (identifier != kMeshIdentifier) return fail(error, "Resource identifier is not MESH");
+    if (declaredSize == 0 || declaredSize > bytes.size())
+        return fail(error, "Declared Origins mesh size is outside the decoded resource");
     if (nameSize == 0 || nameSize > 1024 || !reader.skip(nameSize))
         return fail(error, "Invalid or truncated Origins mesh resource name");
 
@@ -140,6 +142,7 @@ bool parseOriginsMeshResource(const std::vector<std::uint8_t>& bytes,
         totalFaces+=static_cast<std::uint32_t>(fc);
         if (totalVertices>kMaxVertices || totalFaces>kMaxFaces)
             return fail(error, "Origins mesh exceeds geometry safety limits");
+        (void)texture;
         parts.push_back({static_cast<std::uint32_t>(vc),static_cast<std::uint32_t>(fc),id});
     }
 
@@ -178,6 +181,7 @@ bool parseOriginsMeshResource(const std::vector<std::uint8_t>& bytes,
                 !vr.i16(&u)||!vr.i16(&w))
                 return fail(error, "Truncated Origins vertex record");
             if (scale==0) return fail(error, "Origins vertex has a zero position scale");
+            (void)pad;
             StaticMeshVertex out{};
             out.position[0]=static_cast<float>(y)/static_cast<float>(scale);
             out.position[1]=static_cast<float>(z)/static_cast<float>(scale);
