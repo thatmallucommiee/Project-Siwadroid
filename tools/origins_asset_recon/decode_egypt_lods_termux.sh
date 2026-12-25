@@ -32,7 +32,7 @@ printf '%s\n' "This updates Termux packages to repair the previously reported C+
 printf '%s\n' "It does not delete the game folder or the existing Ooz source checkout."
 
 # Repair the partially upgraded Termux environment before invoking CMake.
-pkg update -y
+pkg update
 pkg upgrade -y
 pkg install -y git cmake clang make python zip
 
