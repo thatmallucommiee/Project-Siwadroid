@@ -126,6 +126,32 @@ git -C "$OOZ_DIR" fetch origin "$OOZ_COMMIT"
 git -C "$OOZ_DIR" checkout --detach "$OOZ_COMMIT"
 git -C "$OOZ_DIR" submodule update --init --recursive
 
+# Apply the small libc++ portability fix required by Android/Termux.
+# Upstream uses std::basic_string<uint8>, but libc++ has no char_traits<uint8>.
+python - "$OOZ_DIR/compr_multiarray.cpp" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+old_decl = "  std::basic_string<uint8> tempstring;"
+new_decl = "  std::vector<uint8> tempstring;"
+old_append = "          tempstring.append(array_data[j] + pear.char_idx, pear.char_count);"
+new_append = ("          tempstring.insert(tempstring.end(), array_data[j] + pear.char_idx, "
+              "array_data[j] + pear.char_idx + pear.char_count);")
+
+if old_decl in source:
+    if source.count(old_decl) != 1 or source.count(old_append) != 1:
+        raise SystemExit("Unexpected upstream Ooz source layout; refusing an unsafe portability patch.")
+    source = source.replace(old_decl, new_decl).replace(old_append, new_append)
+elif new_decl in source and new_append in source:
+    print("Ooz libc++ portability patch already present.")
+else:
+    raise SystemExit("Ooz portability patch did not match the pinned source; refusing to build.")
+path.write_text(source, encoding="utf-8")
+print("Applied Ooz byte-buffer portability patch for libc++.")
+PY
+
 DECODER="$REPO_DIR/tools/origins_asset_recon/decode_oodle_resource.py"
 [ -f "$DECODER" ] || fail "Decoder source is missing from the checked-out repository: $DECODER"
 
