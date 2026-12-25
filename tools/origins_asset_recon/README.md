@@ -34,3 +34,15 @@ Keep generated inventory/probe JSON and all commercial game files out of Git. Re
 ## Native runtime framing parser
 
 `native/assets/origins_v2_container.h/.cpp` parses the observed v2 wrapper chain into bounded chunk metadata and offsets into the original input buffer. It never invokes Oodle or any other codec. GitHub Actions compiles and executes its synthetic malformed-input tests before the Android APK build.
+
+## Extract the device-decoded chunk bundle
+
+The Track B Android app can export the bytes produced by its raw/Oodle chunk decoder as an `.sdod` file. This is a transport/evidence container; it does not claim that the bytes are already vertices or a mesh.
+
+Validate and split the bundle on a development machine:
+
+```sh
+python tools/origins_asset_recon/sdod_bundle.py SiwaDroid_Origins_Decoded_Chunks.sdod ./origins-decoded-chunks
+```
+
+The extractor checks the SDOD version, record bounds, UTF-8 resource names, decoded byte counts and FNV-1a checksums. It writes one `.bin` file per decoded wrapper chunk and a manifest with SHA-256 hashes. The decoded files remain raw Havok/resource data until the Havok type and item layouts are parsed.
