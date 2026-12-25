@@ -39,6 +39,28 @@ jobs:
           git clone --recurse-submodules https://github.com/oMaN-Rod/ooz.git external/ooz
           git -C external/ooz checkout b938f47dd2e7ade6a503993ab30e0cde734bbd47
           git -C external/ooz submodule update --init --recursive
+      - name: Apply libc++ byte-buffer portability patch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("external/ooz/compr_multiarray.cpp")
+          source = path.read_text(encoding="utf-8")
+          old_decl = "  std::basic_string<uint8> tempstring;"
+          new_decl = "  std::vector<uint8> tempstring;"
+          old_append = "          tempstring.append(array_data[j] + pear.char_idx, pear.char_count);"
+          new_append = ("          tempstring.insert(tempstring.end(), array_data[j] + pear.char_idx, "
+                        "array_data[j] + pear.char_idx + pear.char_count);")
+          if old_decl in source:
+              if source.count(old_decl) != 1 or source.count(old_append) != 1:
+                  raise SystemExit("Unexpected pinned Ooz source layout; refusing patch.")
+              source = source.replace(old_decl, new_decl).replace(old_append, new_append)
+          elif new_decl in source and new_append in source:
+              print("Portability patch already present.")
+          else:
+              raise SystemExit("Could not match pinned Ooz source for portability patch.")
+          path.write_text(source, encoding="utf-8")
+          print("Applied libc++ byte-buffer portability patch.")
+          PY
       - name: Configure standalone CLI only
         run: |
           cmake -S external/ooz -B external/ooz/build \
