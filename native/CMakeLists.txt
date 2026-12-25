@@ -44,6 +44,7 @@ add_library(siwadroid_native SHARED
     assets/forge/forge_v28_index.cpp
     assets/forge/forge_resource_blocks.cpp
     assets/mesh/static_mesh.cpp
+    assets/mesh/origins_mesh.cpp
     assets/forge/forge_jni.cpp
     renderer/vulkan/vulkan_renderer.cpp
     ${SHADER_HEADER}
