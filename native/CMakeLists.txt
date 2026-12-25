@@ -39,6 +39,7 @@ add_custom_command(
 add_custom_target(siwadroid_shaders DEPENDS ${SHADER_HEADER})
 
 add_library(siwadroid_native SHARED
+    core/player_locomotion.cpp
     platform/android/android_main.cpp
     assets/forge/forge_v28_index.cpp
     assets/forge/forge_resource_blocks.cpp
