@@ -182,10 +182,14 @@ jobs:
             Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive \
             Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount \
             Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource; do
-            "$NM" -D --defined-only "${RUNNER_TEMP}/libsiwadroid_native.so" | grep -Fq "$symbol" || {
+            if ! "$NM" -D --defined-only "${RUNNER_TEMP}/libsiwadroid_native.so" | grep -Fq "$symbol"; then
               echo "Missing exported game-data JNI symbol: $symbol"
+              echo "Matching symbols in the full ELF symbol table:"
+              "$NM" --defined-only "${RUNNER_TEMP}/libsiwadroid_native.so" | grep -E "Java_com_siwadroid_nativeapp_MainActivity|JNI_OnLoad" || true
+              echo "Matching dynamic symbols:"
+              "$NM" -D "${RUNNER_TEMP}/libsiwadroid_native.so" | grep -E "Java_com_siwadroid_nativeapp_MainActivity|JNI_OnLoad" || true
               exit 1
-            }
+            fi
           done
           echo "Origins Forge scan, archive-report, and resource-probe JNI symbols are exported."
       - uses: actions/upload-artifact@v4
