@@ -34,3 +34,35 @@ Keep generated inventory/probe JSON and all commercial game files out of Git. Re
 ## Native runtime framing parser
 
 `native/assets/origins_v2_container.h/.cpp` parses the observed v2 wrapper chain into bounded chunk metadata and offsets into the original input buffer. It never invokes Oodle or any other codec. GitHub Actions compiles and executes its synthetic malformed-input tests before the Android APK build.
+
+## Bulk decode of supported Origins v2 resources
+
+The host-side bulk exporter is `decode_forge_v28_v2.py`. It pairs the existing
+single-chunk Forge v28 index reader with the observed Origins v2 wrapper parser
+and the pinned MIT `oozextract` revision used by the Android decoder.
+
+Build the host decoder and run:
+
+```sh
+cargo build --release --manifest-path tools/origins_asset_recon/oodle_host/Cargo.toml
+python tools/origins_asset_recon/decode_forge_v28_v2.py \
+  --game-root "/path/to/Assassins Creed Origins" \
+  --oodle-helper tools/origins_asset_recon/oodle_host/target/release/siwadroid-oodle-host \
+  --output-zip origins-decoded-v2-assets.zip \
+  --summary origins-decoded-v2-summary.json \
+  --max-total-gib 40
+```
+
+The one-cell Colab entry point is
+[`tools/colab/SiwaDroid_Origins_OneCell.ipynb`](../colab/SiwaDroid_Origins_OneCell.ipynb).
+It mounts Google Drive, inventories the installation, builds the host decoder,
+runs tests, and exports supported decoded resources to a ZIP on Drive.
+
+**Coverage boundary:** this is not a universal Origins extractor. The current
+Forge index reader supports only the observed single-chunk Forge v28 layout;
+the bulk exporter supports only resources beginning with the observed
+contiguous v2 wrapper and codec byte `0x08`. Other archive/index variants,
+wrapper versions, codecs and resource formats are reported or skipped. The
+exported bytes have not yet been semantically identified as meshes, textures,
+skeletons, animations, audio or world data. This tool does not build a playable
+APK, modify the original installation, or establish gameplay compatibility.
