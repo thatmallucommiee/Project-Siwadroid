@@ -283,6 +283,7 @@ def main() -> int:
                 if stopped_by_budget:
                     break
 
+            manifest.flush()
             bundle.write(manifest_tmp, arcname="manifest.jsonl")
     finally:
         oodle.close()
