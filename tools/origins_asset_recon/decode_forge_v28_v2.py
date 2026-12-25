@@ -120,6 +120,8 @@ def decode_v2_resource(payload: bytes, oodle: OodleHost) -> tuple[bytes, dict[st
         for _ in range(chunk_count):
             decoded_size, stored_size = struct.unpack_from("<II", payload, table_cursor)
             table_cursor += 8
+            if decoded_size == 0 or stored_size == 0:
+                raise UnsupportedResource("zero-sized chunks are outside the supported layout")
             if decoded_size > MAX_DECODED_CHUNK_BYTES:
                 raise UnsupportedResource("decoded chunk exceeds 256 MiB safety limit")
             if stored_size > MAX_STORED_CHUNK_BYTES:
