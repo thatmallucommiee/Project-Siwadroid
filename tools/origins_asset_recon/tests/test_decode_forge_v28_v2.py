@@ -11,7 +11,7 @@ def make_resource(chunks, codec=8):
     for decoded, stored in chunks:
         payload.extend(struct.pack("<II", decoded, len(stored)))
     for _, stored in chunks:
-        payload.extend(b"\\x00\\x00\\x00\\x00")
+        payload.extend(bytes(4))
         payload.extend(stored)
     return bytes(payload)
 
@@ -30,7 +30,7 @@ class OriginsBulkDecodeTests(unittest.TestCase):
         self.assertEqual(meta["oodle_chunks"], 0)
 
     def test_routes_mermaid_chunk_to_decoder(self):
-        resource = make_resource([(7, b"\\x8c\\x0aMERMAID")])
+        resource = make_resource([(7, bytes((0x8c, 0x0a)) + b"MERMAID")])
         decoded, meta = decode_v2_resource(resource, FakeOodle())
         self.assertEqual(decoded, b"D" * 7)
         self.assertEqual(meta["oodle_chunks"], 1)
