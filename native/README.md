@@ -28,6 +28,14 @@ The app can index Forge v28 archives, locate selected resource names, parse the 
 
 The pipeline does **not** yet translate the target Origins LOD payload into vertex/index buffers or game materials. The existing `SiwaMeshData` path consumes only the generated `demo.sdm`; it is not connected to the Origins asset decoder.
 
+## Actual decoded-resource export
+
+The app retains every codec-8 resource chunk it successfully decodes during the selected-resource scan, including equal-size raw chunks. The report dialog exposes **Export decoded chunks**. The user selects an output folder through Android's Storage Access Framework; SiwaDroid writes a separate `.sdod` bundle and leaves the original game archives untouched.
+
+The bundle contains each resource name, wrapper/chunk index, codec, stored/decoded byte counts, an FNV-1a integrity value and the decoded bytes. It is an evidence/transport format, **not** a mesh format. The next step is to inspect the actual decompressed bytes, validate the in-file Havok layout, and only then convert verified vertex/index data to renderer buffers.
+
+Important correction: strings such as `TAG0` and Havok class names seen in an earlier raw Forge preview were found inside the still-compressed Oodle payload. They are not proof that the stored preview itself is a parseable Havok file. Parsing must happen after decompression.
+
 ## Not implemented or not verified
 
 - A complete Origins mesh/vertex/index decoder and conversion into renderer buffers.
