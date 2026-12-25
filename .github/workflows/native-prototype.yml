@@ -84,6 +84,15 @@ jobs:
             native/tests/static_mesh_test.cpp \
             -o /tmp/siwadroid-static-mesh-tests
           /tmp/siwadroid-static-mesh-tests
+      - name: Build and run Origins mesh parser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \\
+            -I native native/assets/mesh/static_mesh.cpp \\
+            native/assets/mesh/origins_mesh.cpp native/tests/origins_mesh_test.cpp \\
+            -o /tmp/siwadroid-origins-mesh-tests
+          /tmp/siwadroid-origins-mesh-tests
       - name: Build and run native player locomotion simulation tests
         shell: bash
         run: |
