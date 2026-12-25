@@ -69,6 +69,7 @@ add_library(siwadroid_native SHARED
     assets/havok_tagfile.cpp
     assets/origins_v2_container.cpp
     assets/origins_v2_decode.cpp
+    assets/origins_decoded_bundle.cpp
     platform/android/android_main.cpp
     renderer/vulkan/vulkan_renderer.cpp
     renderer/vulkan/siwamesh_loader.cpp
@@ -93,6 +94,8 @@ target_link_options(siwadroid_native PRIVATE
     "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive"
     "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount"
     "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource"
+    "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeGetDecodedOriginsChunkCount"
+    "LINKER:--export-dynamic-symbol=Java_com_siwadroid_nativeapp_MainActivity_nativeExportDecodedOrigins"
 )
 
 # GameActivity's JNI entry points live in the Prefab static archive. The native
@@ -100,7 +103,7 @@ target_link_options(siwadroid_native PRIVATE
 # that object and leave GameActivity's Java native method unresolved at runtime.
 # Keep the JNI entry point reachable in the final shared library.
 set(CMAKE_SHARED_LINKER_FLAGS
-    "${CMAKE_SHARED_LINKER_FLAGS} -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode -u Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan -u Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive -u Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount -u Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource"
+    "${CMAKE_SHARED_LINKER_FLAGS} -u Java_com_google_androidgamesdk_GameActivity_initializeNativeCode -u Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan -u Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive -u Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount -u Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource -u Java_com_siwadroid_nativeapp_MainActivity_nativeGetDecodedOriginsChunkCount -u Java_com_siwadroid_nativeapp_MainActivity_nativeExportDecodedOrigins"
 )
 
 find_library(android-lib android REQUIRED)

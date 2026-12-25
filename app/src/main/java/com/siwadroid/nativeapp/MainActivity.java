@@ -1,6 +1,7 @@
 package com.siwadroid.nativeapp;
 
 import android.content.ContentResolver;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.view.ViewGroup;
@@ -26,6 +27,7 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends GameActivity {
     private static final int REQUEST_GAME_FOLDER = 0x5349;
+    private static final int REQUEST_EXPORT_FOLDER = 0x534A;
     private static final String PREFS = "siwadroid_game_data";
     private static final String KEY_TREE_URI = "origins_game_tree_uri";
     private static final int MAX_DOCUMENTS = 100_000;
@@ -37,6 +39,8 @@ public final class MainActivity extends GameActivity {
     private static native boolean nativeAddForgeArchive(int fd, long size, String displayName);
     private static native String nativeGetIndexedArchiveCount();
     private static native int nativeProbeOriginsResource(String exactResourceName);
+    private static native int nativeGetDecodedOriginsChunkCount();
+    private static native long nativeExportDecodedOrigins(int outputFd);
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -70,12 +74,25 @@ public final class MainActivity extends GameActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_GAME_FOLDER || resultCode != RESULT_OK || data == null) return;
+        if (requestCode != REQUEST_GAME_FOLDER && requestCode != REQUEST_EXPORT_FOLDER) return;
+        if (resultCode != RESULT_OK || data == null) return;
         final Uri treeUri = data.getData();
         if (treeUri == null) return;
 
         final int granted = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
             | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if (requestCode == REQUEST_EXPORT_FOLDER) {
+            try {
+                getContentResolver().takePersistableUriPermission(
+                    treeUri, granted & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+            } catch (SecurityException ignored) {
+                // The picker grant can still be used for this export session.
+            }
+            exportDecodedOrigins(treeUri);
+            return;
+        }
+
         try {
             getContentResolver().takePersistableUriPermission(
                 treeUri, granted & Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -183,6 +200,7 @@ public final class MainActivity extends GameActivity {
         final String safeReport = report == null || report.isEmpty()
             ? "No native Origins report was produced.\n" + message
             : report + "\n\n" + message;
+        final boolean hasDecodedChunks = nativeGetDecodedOriginsChunkCount() > 0;
         runOnUiThread(() -> {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();
             final TextView reportView = new TextView(this);
@@ -194,7 +212,7 @@ public final class MainActivity extends GameActivity {
             final ScrollView scroll = new ScrollView(this);
             scroll.addView(reportView, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            new AlertDialog.Builder(this)
+            final AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle("Origins asset report")
                 .setView(scroll)
                 .setPositiveButton("Share report", (dialog, which) -> {
@@ -204,10 +222,79 @@ public final class MainActivity extends GameActivity {
                     share.putExtra(Intent.EXTRA_TEXT, safeReport);
                     startActivity(Intent.createChooser(share, "Share Origins report"));
                 })
-                .setNegativeButton("Close", null)
-                .show();
+                .setNegativeButton("Close", null);
+            if (hasDecodedChunks) {
+                builder.setNeutralButton("Export decoded chunks", (dialog, which) -> requestExportFolder());
+            }
+            builder.show();
         });
         android.util.Log.i("SiwaDroidNative", message);
+    }
+
+    private void requestExportFolder() {
+        runOnUiThread(() -> new AlertDialog.Builder(this)
+            .setTitle("Choose decoded-data export folder")
+            .setMessage("SiwaDroid will create a separate .sdod file containing the actual raw/Oodle-decoded resource chunks. The original game archives will not be changed.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Choose folder", (dialog, which) -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                startActivityForResult(intent, REQUEST_EXPORT_FOLDER);
+            })
+            .show());
+    }
+
+    private void exportDecodedOrigins(Uri treeUri) {
+        Toast.makeText(this, "Writing decoded Origins chunks…", Toast.LENGTH_SHORT).show();
+        archiveExecutor.execute(() -> {
+            Uri outputUri = null;
+            try {
+                final ContentResolver resolver = getContentResolver();
+                final String rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
+                final Uri rootDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
+                    treeUri, rootDocumentId);
+                final String fileName = "SiwaDroid_Origins_Decoded_Chunks_"
+                    + System.currentTimeMillis() + ".sdod";
+                outputUri = DocumentsContract.createDocument(
+                    resolver, rootDocumentUri, "application/octet-stream", fileName);
+                if (outputUri == null) throw new IOException("The selected provider did not create the output file.");
+
+                final long written;
+                try (ParcelFileDescriptor descriptor = resolver.openFileDescriptor(outputUri, "w")) {
+                    if (descriptor == null) throw new IOException("Could not open the decoded-data output file.");
+                    written = nativeExportDecodedOrigins(descriptor.getFd());
+                }
+                if (written <= 0L) throw new IOException("Native decoded-data export failed.");
+
+                final Uri savedUri = outputUri;
+                runOnUiThread(() -> new AlertDialog.Builder(this)
+                    .setTitle("Decoded Origins data exported")
+                    .setMessage("Wrote " + written + " bytes to " + fileName
+                        + ". Share this .sdod file back into the development conversation so its Havok payloads can be decoded into real geometry.")
+                    .setPositiveButton("Share file", (dialog, which) -> shareDecodedBundle(savedUri, fileName))
+                    .setNegativeButton("Close", null)
+                    .show());
+            } catch (IOException | RuntimeException error) {
+                final String detail = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+                runOnUiThread(() -> new AlertDialog.Builder(this)
+                    .setTitle("Decoded-data export failed")
+                    .setMessage(detail)
+                    .setPositiveButton("Close", null)
+                    .show());
+            }
+        });
+    }
+
+    private void shareDecodedBundle(Uri outputUri, String fileName) {
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("application/octet-stream");
+        share.putExtra(Intent.EXTRA_STREAM, outputUri);
+        share.setClipData(ClipData.newUri(getContentResolver(), fileName, outputUri));
+        share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(Intent.createChooser(share, "Share decoded Origins data"));
     }
 
     @Override

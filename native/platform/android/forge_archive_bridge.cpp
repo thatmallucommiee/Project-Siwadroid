@@ -1,6 +1,7 @@
 #include "assets/origins_forge_v28_index.h"
 #include "assets/origins_v2_container.h"
 #include "assets/havok_tagfile.h"
+#include "assets/origins_decoded_bundle.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -40,6 +41,7 @@ struct ForgeArchive {
 
 std::mutex gArchiveMutex;
 std::vector<std::unique_ptr<ForgeArchive>> gArchives;
+std::vector<siwadroid::origins::DecodedChunkRecord> gDecodedChunks;
 
 std::mutex gReportMutex;
 std::string gProbeReport;
@@ -145,6 +147,7 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> lock(gArchiveMutex);
     gArchives.clear();
+    gDecodedChunks.clear();
     resetProbeReport();
     appendProbeReport("Beginning user-selected Origins Forge scan");
     __android_log_print(ANDROID_LOG_INFO, kTag, "Beginning user-selected Origins Forge scan");
@@ -221,6 +224,60 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount(JNIEnv* e
 }
 
 extern "C" JNIEXPORT jint JNICALL
+Java_com_siwadroid_nativeapp_MainActivity_nativeGetDecodedOriginsChunkCount(JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(gArchiveMutex);
+    return static_cast<jint>(std::min<std::size_t>(
+        gDecodedChunks.size(), static_cast<std::size_t>(std::numeric_limits<jint>::max())));
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_siwadroid_nativeapp_MainActivity_nativeExportDecodedOrigins(JNIEnv*, jclass, jint outputFd) {
+    if (outputFd < 0) return static_cast<jlong>(-1);
+
+    std::vector<siwadroid::origins::DecodedChunkRecord> chunks;
+    {
+        std::lock_guard<std::mutex> lock(gArchiveMutex);
+        chunks = gDecodedChunks;
+    }
+
+    std::vector<std::uint8_t> bundle;
+    std::string error;
+    if (!siwadroid::origins::buildDecodedChunkBundle(chunks, &bundle, &error)) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "Could not build decoded Origins bundle: %s", error.c_str());
+        return static_cast<jlong>(-1);
+    }
+
+    const int fd = dup(outputFd);
+    if (fd < 0) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "Could not duplicate decoded Origins output descriptor: errno=%d", errno);
+        return static_cast<jlong>(-1);
+    }
+    std::size_t completed = 0;
+    while (completed < bundle.size()) {
+        const ssize_t count = write(fd, bundle.data() + completed, bundle.size() - completed);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) {
+            __android_log_print(ANDROID_LOG_ERROR, kTag,
+                "Decoded Origins bundle write failed: errno=%d", errno);
+            close(fd);
+            return static_cast<jlong>(-1);
+        }
+        completed += static_cast<std::size_t>(count);
+    }
+    if (fsync(fd) != 0) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "Decoded Origins bundle fsync failed: errno=%d", errno);
+    }
+    close(fd);
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Exported decoded Origins chunks: count=%zu bytes=%zu",
+        chunks.size(), bundle.size());
+    return static_cast<jlong>(bundle.size());
+}
+
+extern "C" JNIEXPORT jint JNICALL
 Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
         JNIEnv* env, jclass, jstring requestedName) {
     const std::string name = readJavaString(env, requestedName);
@@ -285,13 +342,9 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                 const auto& chunk = container.chunks[chunkIndex];
                 if (chunk.dataOffset > resource.size() || chunk.storedSize > resource.size() - chunk.dataOffset)
                     continue;
-                const std::uint8_t* block = resource.data() + chunk.dataOffset;
-                // Codec-8 resources can contain raw blocks as well as Oodle blocks.
-                // Their small first wrappers are raw and must not be sent to Oodle.
-                if (chunk.storedSize < 2U || block[0] != 0x8cU || block[1] != 0x0aU) {
-                    continue;
-                }
 
+                // Codec-8 wrappers can contain raw chunks and Oodle chunks. The
+                // decoder copies equal-size raw chunks and decompresses the rest.
                 std::vector<std::uint8_t> decoded;
                 if (!siwadroid::origins::decodeOriginsV2Chunk(
                         resource, container, chunkIndex, &decoded, &error)) {
@@ -303,6 +356,15 @@ Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource(
                     continue;
                 }
                 const std::uint64_t hash = fnv1a64(decoded);
+                siwadroid::origins::DecodedChunkRecord artifact;
+                artifact.resourceName = name;
+                artifact.wrapperIndex = static_cast<std::uint32_t>(containerIndex);
+                artifact.chunkIndex = static_cast<std::uint32_t>(chunkIndex);
+                artifact.codecType = container.codecTypeByte;
+                artifact.storedSize = chunk.storedSize;
+                artifact.decodedSize = chunk.decodedSize;
+                artifact.bytes = decoded;
+                gDecodedChunks.push_back(std::move(artifact));
                 appendProbeReport("  DECODED wrapper=%zu chunk=%zu bytes=%zu fnv1a64=%016llx",
                     containerIndex, chunkIndex, decoded.size(),
                     static_cast<unsigned long long>(hash));

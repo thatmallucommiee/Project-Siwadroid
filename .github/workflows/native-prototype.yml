@@ -139,6 +139,16 @@ jobs:
             native/tests/origins_forge_v28_index_test.cpp \
             -o "${RUNNER_TEMP}/origins-forge-v28-index-test"
           "${RUNNER_TEMP}/origins-forge-v28-index-test"
+      - name: Test decoded Origins chunk bundle writer
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror \
+            -I native/assets \
+            native/assets/origins_decoded_bundle.cpp \
+            native/tests/origins_decoded_bundle_test.cpp \
+            -o "${RUNNER_TEMP}/origins-decoded-bundle-test"
+          "${RUNNER_TEMP}/origins-decoded-bundle-test"
       - name: Test native Havok TAG0 parser
         shell: bash
         run: |
@@ -183,7 +193,9 @@ jobs:
             Java_com_siwadroid_nativeapp_MainActivity_nativeBeginForgeScan \
             Java_com_siwadroid_nativeapp_MainActivity_nativeAddForgeArchive \
             Java_com_siwadroid_nativeapp_MainActivity_nativeGetIndexedArchiveCount \
-            Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource; do
+            Java_com_siwadroid_nativeapp_MainActivity_nativeProbeOriginsResource \
+            Java_com_siwadroid_nativeapp_MainActivity_nativeGetDecodedOriginsChunkCount \
+            Java_com_siwadroid_nativeapp_MainActivity_nativeExportDecodedOrigins; do
             if ! grep -F "$symbol" "${RUNNER_TEMP}/dynamic-symbols.txt" >/dev/null; then
               echo "Missing exported game-data JNI symbol: $symbol"
               echo "Available matching dynamic symbols:"
