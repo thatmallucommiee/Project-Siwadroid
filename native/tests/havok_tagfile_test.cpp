@@ -190,7 +190,7 @@ int main() {
         return 1;
     }
     if (!check(layout.types.size()==7 && layout.items.size()==3,"type and item counts recovered")) return 1;
-    if (!check(layout.types[1].name=="Root" && layout.types[1].fields.size()==2,
+    if (!check(layout.types[1].name=="Root" && layout.types[1].fields.size()==3,
                "Root class and field metadata recovered")) return 1;
     if (!check(layout.types[4].name=="Vertex" && layout.types[4].fields.size()==3,
                "Vertex class and field metadata recovered")) return 1;
