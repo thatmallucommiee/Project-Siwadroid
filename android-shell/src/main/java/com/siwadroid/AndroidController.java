@@ -42,13 +42,13 @@ public final class AndroidController {
 
     private static float axis(MotionEvent event, int axis) {
         float value = event.getAxisValue(axis);
-        return Math.abs(value) < 0.12f ? 0f : clamp(value);
+        return Math.abs(value) < 0.12f ? 0f : clamp(value, -1f, 1f);
     }
 
     private static float trigger(MotionEvent event, int primary, int fallback) {
         float value = event.getAxisValue(primary);
         if (value == 0f) value = event.getAxisValue(fallback);
-        return clamp(value);
+        return clamp(value, 0f, 1f);
     }
 
     private static String keyAction(int code) {
@@ -73,8 +73,8 @@ public final class AndroidController {
         }
     }
 
-    private static float clamp(float v) {
+    private static float clamp(float v, float min, float max) {
         if (Float.isNaN(v) || Float.isInfinite(v)) return 0f;
-        return Math.max(0f, Math.min(1f, v));
+        return Math.max(min, Math.min(max, v));
     }
 }

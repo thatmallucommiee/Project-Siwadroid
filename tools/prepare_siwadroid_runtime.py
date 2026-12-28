@@ -185,9 +185,11 @@ def main() -> None:
 
     controls_block = """        if (shortcut == null && container != null) {
             String controlsProfile = container.getExtra("controlsProfile");
-            if (!controlsProfile.isEmpty()) {
-                ControlsProfile profile = inputControlsManager.getProfile(Integer.parseInt(controlsProfile));
-                if (profile != null) showInputControls(profile);
+            if (controlsProfile != null && !controlsProfile.isEmpty()) {
+                try {
+                    ControlsProfile profile = inputControlsManager.getProfile(Integer.parseInt(controlsProfile));
+                    if (profile != null) showInputControls(profile);
+                } catch (NumberFormatException ignored) { }
             }
         }
 
@@ -470,11 +472,11 @@ def main() -> None:
         int controlsProfileId = ensureOriginsControlsProfile();
         container.putExtra("controlsProfile", String.valueOf(controlsProfileId));
         container.setHUDMode((byte)com.winlator.widget.FrameRating.Mode.FULL.ordinal());
-        if (container.getGraphicsDriver().isEmpty())
+        if (container.getGraphicsDriver() == null || container.getGraphicsDriver().isEmpty())
             container.setGraphicsDriver(GraphicsDrivers.getDefaultDriver(getContext()));
-        if (container.getDXWrapper().isEmpty())
+        if (container.getDXWrapper() == null || container.getDXWrapper().isEmpty())
             container.setDXWrapper(DXWrappers.DXVK);
-        if (container.getBox64Preset().isEmpty())
+        if (container.getBox64Preset() == null || container.getBox64Preset().isEmpty())
             container.setBox64Preset(Box64Preset.PERFORMANCE);
         container.saveData();
 

@@ -268,20 +268,7 @@ public final class OriginsActivity extends MainActivity {
         }
 
         File executable = gameDirectory != null ? new File(gameDirectory, "ACOrigins.exe") : null;
-        File[] gameArchives = gameDirectory != null
-                ? new File(gameDirectory).listFiles((directory, name) ->
-                        name.regionMatches(true, 0, "DataPC", 0, 6)
-                                && name.toLowerCase(java.util.Locale.ROOT).endsWith(".forge"))
-                : null;
-        boolean hasGameArchives = false;
-        if (gameArchives != null) {
-            for (File archive : gameArchives) {
-                if (archive.isFile() && archive.length() > 0) {
-                    hasGameArchives = true;
-                    break;
-                }
-            }
-        }
+        boolean hasGameArchives = hasValidGameArchives(gameDirectory);
         boolean executableFound = executable != null && executable.isFile();
         boolean gameReady = storageReady && executableFound && hasGameArchives;
         if (folderPath != null) {
@@ -571,6 +558,18 @@ public final class OriginsActivity extends MainActivity {
         return null;
     }
 
+    private boolean hasValidGameArchives(String directoryPath) {
+        if (directoryPath == null || directoryPath.isEmpty()) return false;
+        File[] gameArchives = new File(directoryPath).listFiles((directory, name) ->
+                name.regionMatches(true, 0, "DataPC", 0, 6)
+                        && name.toLowerCase(java.util.Locale.ROOT).endsWith(".forge"));
+        if (gameArchives == null) return false;
+        for (File archive : gameArchives) {
+            if (archive.isFile() && archive.length() > 0) return true;
+        }
+        return false;
+    }
+
     private void launchOrigins() {
         if (launching) return;
         if (!hasAllFilesAccess()) {
@@ -582,6 +581,10 @@ public final class OriginsActivity extends MainActivity {
             gameStatus.setText("Select a valid game folder before launching.");
             return;
         }
+        if (!hasValidGameArchives(gameDirectory)) {
+            gameStatus.setText("ACOrigins.exe found, but DataPC*.forge game archives are missing or empty.");
+            return;
+        }
         Container container = findOriginsContainer();
         if (container == null) {
             runtimeStatus.setText("The Origins runtime profile is not ready yet.");
@@ -589,6 +592,7 @@ public final class OriginsActivity extends MainActivity {
             return;
         }
 
+        ensureRuntimeDefaults(container);
         container.setHUDMode((byte)FrameRating.Mode.FULL.ordinal());
         container.saveData();
         Intent launch = new Intent(this, XServerDisplayActivity.class);
@@ -648,7 +652,10 @@ public final class OriginsActivity extends MainActivity {
         }
         String rawId = container.getExtra("controlsProfile");
         int profileId = 0;
-        try { profileId = Integer.parseInt(rawId); } catch (NumberFormatException ignored) { }
+        if (rawId != null && !rawId.isEmpty()) {
+            try { profileId = Integer.parseInt(rawId); } catch (NumberFormatException ignored) { }
+        }
+        if (profileId <= 0) profileId = ensureOriginsControlsProfile();
         Intent editor = new Intent(this, MainActivity.class);
         editor.putExtra("edit_input_controls", true);
         editor.putExtra("selected_profile_id", profileId);
